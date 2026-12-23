@@ -14,7 +14,7 @@ test("wrangler.toml declares no TEST_ var and no DEV: the hooks and the dev mode
   assert.match(readFileSync(path.join(ONLINE, "package.json"), "utf8"), /"dev": "wrangler dev --local --port 8787 --var DEV:1"/);
 });
 
-test("without TEST_HOOKS: _win, _calm, _star, _rewind, _failSettle, _storageFail and _stall are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, ?_throw and TEST_DO_THROW fail no Durable Object, the TEST_ timings are ignored", async () => {
+test("without TEST_HOOKS: _win, _calm, _star, _rewind, _failSettle, _storageFail, _stall and _resume are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, ?_throw and TEST_DO_THROW fail no Durable Object, the TEST_ timings are ignored", async () => {
   const server = await startServer({ vars: { TEST_HOOKS: "0", IP_SALT: "a-real-secret", TEST_REJOIN_TIME: "1", TEST_SPEED: "50", TEST_PLAY_IDLE_TTL: "1", TEST_PLAY_MAX: "1", TEST_DO_THROW: "limiter,room,stats", TEST_ROOMS_PER_MIN: "1000", TEST_ROOMS_OPEN: "1000" } });
   try {
     // ?_ip is ignored: six rooms from "different" fake addresses are one address and the sixth is over the limit (5 a minute)
@@ -29,7 +29,7 @@ test("without TEST_HOOKS: _win, _calm, _star, _rewind, _failSettle, _storageFail
     const a = await join(server, codes[1], { hello: { ownerKey: keys[1] } });
     a.c.send({ type: "start" });
     await a.c.recv("roomState");
-    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}', '{"type":"_findHere"}', '{"type":"_failSettle"}', '{"type":"_rewind"}', '{"type":"_storageFail"}', '{"type":"_stall"}']) {
+    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}', '{"type":"_findHere"}', '{"type":"_failSettle"}', '{"type":"_rewind"}', '{"type":"_storageFail"}', '{"type":"_stall"}', '{"type":"_resume"}', '{"type":"_star","dx":0,"step":true}']) {
       a.c.send(m);
       assert.equal((await a.c.recv("error")).code, "unknownType", m);
     }

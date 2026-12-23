@@ -14,6 +14,9 @@ async function gesture(page) {
 const track = page => page.evaluate(() => window.__bb.audio.track);
 const info = page => page.evaluate(() => window.__bb.audio.music);
 const levels = page => page.evaluate(() => window.__bb.audio.levels);
+// the playing element's clock runs on from `from`: on a starved machine it runs late, so the wait is as long as the ones for the sounds; a clock that stands says in what state
+const untilRuns = (page, from) => page.waitForFunction(t => window.__bb.audio.music.time > t + 0.5, from, { timeout: 30_000 })
+  .catch(async e => { throw new Error(`the music's clock stands: ${JSON.stringify([from, await info(page), await page.evaluate(() => { const c = window.__bb.audioContext(); return [c.state, c.currentTime]; })])}`, { cause: e }); });
 const untilTrack = (page, name, timeout = 20_000) => page.waitForFunction(n => window.__bb.audio.track === n, name, { timeout });
 // the bus gain settles (it ramps over LEVEL_RAMP s): wait for it to be at `v`
 const untilLevel = (page, v, timeout = 10_000) => page.waitForFunction(x => { const l = window.__bb.audio.levels; return !!l && Math.abs(l.music - x) < 0.002; }, v, { timeout });
@@ -34,7 +37,7 @@ test("no audio element before the first gesture; then theme streams in the menu,
   await untilTrack(page, "theme");
   const a = await info(page);
   expect([a.track, a.elements <= 2]).toEqual(["theme", true]);
-  await page.waitForFunction(t => window.__bb.audio.music.time > t + 0.5, a.time, { timeout: 10_000 });   // it plays: the element's clock runs
+  await untilRuns(page, a.time);   // it plays: the element's clock runs
   await page.waitForFunction(() => window.__bb.audio.loaded.length >= 40, null, { timeout: 30_000 });
   const d = await page.evaluate(() => ({ decoded: window.__decoded, loaded: window.__bb.audio.loaded }));
   expect(d.decoded.length, "the sounds were decoded").toBeGreaterThanOrEqual(40);
@@ -48,7 +51,7 @@ test("menu → map → a Park level keeps theme: the same element goes on, no re
   await untilTrack(page, "theme");
   await untilLevel(page, 0.7);
   const home = await info(page);
-  await page.waitForFunction(t => window.__bb.audio.music.time > t + 0.5, home.time, { timeout: 10_000 });
+  await untilRuns(page, home.time);
   await page.evaluate(() => window.__bb.openMap());
   await page.waitForTimeout(300);
   await play(page, "park", 1);

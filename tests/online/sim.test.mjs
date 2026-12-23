@@ -78,6 +78,13 @@ test("InputQueue: a message covers the steps up to its seq; one step each in ord
   assert.equal(s.last, 100);
 });
 
+test("SPEC-122 AC 8: a 💋 or 🩹 press in an entry shed from a full queue fires with the next kept one", () => {
+  const q = new InputQueue(4), m = (seq, patch) => ({ seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false, ...patch });
+  q.push(m(2, { kiss: true })); q.push(m(4, { kit: true })); q.push(m(6)); q.push(m(8));
+  assert.equal(q.consumed, 4, "the two oldest were shed");
+  assert.deepEqual([q.next(), q.next()].map(c => [c.kiss, c.kit]), [[true, true], [false, false]], "once");
+});
+
 test("a kid dropping or joining mid-level switches his slot between player and bot", () => {
   const g = makeGame(lobby([human(0), human(1)]), { seed: 5 });
   assert.equal(humanGone(g, 1), true);

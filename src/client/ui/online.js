@@ -4,7 +4,7 @@
 // Keyboard, gamepad and touch: every button is reachable — ◀ ▶ ▲ ▼ / the D-pad move a ring over the buttons, Enter / A press the ring (or the main button of the
 // screen), Escape / B go back. What each view decides is online/lobby.js's; the connection is online/net.js's. Client module.
 import { L } from "../../i18n.js";
-import { openCodeInput } from "../devices.js";
+import { openCodeInput, closeNameInput } from "../devices.js";
 import { hideCard, showCard } from "./card.js";
 import { levelFind } from "../finds.js";
 import { canHost } from "../entitlement.js";
@@ -115,7 +115,7 @@ export function openOnlineLink(code) {
 export function onlineBack() {
   if (ui.onlinePlay && mode === "play") { askLeaveRoom(); return; }   // an online level does not pause: Escape, P, the pause button ask whether to leave
   const v = onlineView();
-  if (v === "joining") { st().joining = false; st().focus = null; return; }
+  if (v === "joining") { closeNameInput(false); st().joining = false; st().focus = null; return; }
   // SPEC-063: in the room Back goes one step back — 2 → 1 → the question "Leave the room?" (a friend has one step: the question)
   if (v === "lobby") { if (lobby.isOwner() && lobby.step() === "waiting") lobby.setStep("choosing"); else askLeaveRoom(); return; }
   if (v !== "entry") leaveRoom();

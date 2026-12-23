@@ -211,7 +211,7 @@ export const LOOK = {
   TRICK_LOOK: { wetSand: "#e0bd78", wetEdge: "#c79a52", water: "#35c6d4", waterAlpha: 0.5, foam: "#ffffff", print: "#8da2c4", printFaded: "#f2f7ff", printY: 0.034, printSize: 1, printLen: 0.25, printWide: 0.14, printSide: 0.1, puddle: "#9fe0f8", puddleRim: "#4cc9f0", puddleShine: "#e6f8ff", puddleY: 0.03, sprayRing: "#c4ecff", headBase: "#8b95a7", headStem: "#b8c0cc", headNozzle: "#38bdf8",
     sprayWet: "#4cc9f0", sprayWetAlpha: 0.32, sprayDrop: "#8fe3ff", dropN: 72, dropSize: 0.14, dropSpeed: 0.9, dropH: 1.3, reach: 0.96, dripN: 6, dripSpeed: 1.6,
     // SPEC-042: truck — the City ice-cream truck (turn rate, bounce); puddle, sprinkler, footprints — above
-    truck: { body: "#fff4e0", cabin: "#ff9ec4", stripe: "#ff7fb0", roof: "#9bdcfb", window: "#bae6fd", wheel: "#374151", cone: "#f5c26b", scoop: "#ff8fb1", turn: 0.22, bob: 0.025, bobSpeed: 9 } },
+    truck: { body: "#fff4e0", cabin: "#ff9ec4", stripe: "#ff7fb0", roof: "#9bdcfb", window: "#bae6fd", wheel: "#374151", cone: "#f5c26b", scoop: "#ff8fb1", turn: 15, bob: 0.025, bobSpeed: 9 } },
   // SPEC-036: пока упавшему помогают, его таймер стоит (решение детей); вид (Claude): зелёные круг таймера и кружок команды, ореол glow*
   HELPED_LOOK: { ring: "#4ade80", num: "#bbf7d0", glow: ["rgba(74,222,128,0)", "rgba(74,222,128,0.75)", "rgba(74,222,128,0)"], glowIn: 30, glowOut: 56, glowPeak: 0.35, glowA: 0.85, glowPulse: 0.15, glowSpeed: 6, chip: "#4ade80", chipInk: "#14532d" },
   // SPEC-021: конус взгляда Большого: смотрит / гонится / спокоен — цвет и прозрачность

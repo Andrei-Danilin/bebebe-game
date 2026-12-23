@@ -89,8 +89,9 @@ function noteOpenedWorld(r) { if (r && r.worldOpened) ui.openedWorld = r.worldOp
 // through the single-play path and adds "onlineLevel" and "hugs"; a friend adds "onlineShare" and "hugs". The star coins were paid as picked up. `m` is the decoded result (core/snapshot.js decodeResult, called once in
 // online/net.js: what the Room says that lies is already dropped there)
 export function applyOnlineResult(m) {
-  if (!adoptStale(true)) return;                            // as payLevel
+  if (!adoptStale(true)) return false;                      // as payLevel
   if (m.gain) { applyWorldGain(m.gain); saveProgress(); }
   for (const ln of m.lines) { addCoins(ln.reason, ln.amount); saveProgress(); }
   if (m.owner) noteOpenedWorld(m.reward);
+  return true;
 }

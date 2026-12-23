@@ -4,6 +4,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, decodeHud, decodeResult, decodeRoomState } from "../../src/core/index.js";
 
+test("a dropped kid's place is held for less time than an empty room lives: the slot is freed before the room is closed", () => {
+  assert.ok(CFG.ONLINE.REJOIN_TIME < CFG.ONLINE.EMPTY_ROOM_TTL);
+});
+
 const human = (i, extra = {}) => ({ kind: "human", name: { adj: i, animal: 3 }, look: { hair: i, hat: 0, jacket: 1, pants: 2 }, connected: true, ...extra });
 const state = (extra = {}) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 2, phase: "lobby", round: 1, locked: false, share: 50, step: "choosing", map: null,
   slots: [human(0), human(1), { kind: "bot" }, { kind: "bot" }, { kind: "bot" }], ...extra });

@@ -91,6 +91,7 @@ function fixedGame(core) {
   });
   Object.assign(g.big, { x: 300.04, y: 310.06, dir: -1.23, hp: 7, maxHp: 9, state: "chase", moving: true, walk: 5.5, stun: 1.2, slip: 0.8, slipKind: "football", blush: 1.1, kind: true, flash: 0.6, inside: true, hugCd: 1.234 });
   Object.assign(g.big, { blush: 2.2, blushBy: -1 });   // SPEC-111: scared by the banana snake (`sc` goes over the wire)
+  Object.assign(g.big, { noPush: 1.5, watch: 0.5, cake: 11, noise: 0.25, hearTurnT: 0.2, hearLook: 1.5 });   // what his marks and calm cone read
   g.snake = { cell: { x: 4, y: 5 }, x: 144, y: 176, state: "out", t: 1.23, cd: 9, uses: 1 };
   g.items = [{ id: 11, kind: "banana", x: 10.04, y: 20.06, t: 1.5, life: 8.25 }];
   g.bonusStars = [{ id: 12, x: 30.04, y: 40.06, t: 2.5, life: 9.25 }];

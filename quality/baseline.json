@@ -7,7 +7,7 @@
       "online/src/room.js": {
         "Room.alarm": 14,
         "Room.alarmAt": 13,
-        "Room.drop": 18,
+        "Room.drop": 17,
         "Room.helloNow": 25,
         "Room.onTimer": 14,
         "Room.testHook": 16,
@@ -1168,7 +1168,6 @@
         "checkContacts": 17,
         "hug": 16,
         "spawnItem": 16,
-        "updateDowned": 17,
         "updateItems": 34
       },
       "src/core/snapshot.js": {

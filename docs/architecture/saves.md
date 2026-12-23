@@ -252,7 +252,7 @@ In the app every key above (the save, its copies, the erase marker, `bebebe-erro
 - `eraseAll` also clears the WebView's `localStorage`.
 - **The update replay floor:** the native store also holds `native-update-issued`, the highest `issued` (signing time) of a game-update manifest the app accepted (`acceptedIssued` / `setAcceptedIssued` of `save.js`, used by `app-update.js` through `main.js`).
   - It has no `bebebe-*` name, so "Erase all data" keeps it (a test pins it), and it is not in the save or its copies.
-  - The updater waits for `savesSettled()` (bounded by `CFG.APP_UPDATE.FLUSH_WAIT`) before it switches bundle or installs an update.
+  - The updater waits for `savesSettled()` (bounded by `CFG.APP_UPDATE.FLUSH_WAIT`) before it switches bundle or installs an update. A downloaded Play update whose saves were not written tries again after `CFG.APP_UPDATE.FLUSH_RETRY` s.
 - Tests: `tests/core/native-storage.test.mjs` (fake plugin), `tests/native.spec.js` (a faked `Capacitor.Plugins.Preferences`).
 
 ### Two windows

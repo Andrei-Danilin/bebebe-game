@@ -6,7 +6,7 @@ import { steerPoint } from "./path.js";
 import { trickFreeze } from "./tricks/aware.js";
 import { trickHideSpot, trickQuiet } from "./tricks/query.js";
 import { canSee, inCone } from "./vision.js";
-import { canUseKit, gameInv, moveSpeed } from "./rules.js";
+import { canUseKit, invOf, moveSpeed } from "./rules.js";
 import { walkDistances } from "./rain.js";
 import { launcherGoal, WORLD_KINDS } from "./worlditems.js";
 import { canAct, inSafe, los, seeSolidAt } from "./world.js";
@@ -116,7 +116,7 @@ export function autoDecide(l, inp, dt) {
   if (G.autoStyle === "careful" && (autoTiptoe(l) || trickQuiet(l) || freeze === 1)) m = Math.min(m, CFG.TIPTOE_MULT);   // SPEC-019: рядом сзади/сбоку — на цыпочках
   G.autoMove[l.id] = { x: dx / d * m, y: dy / d * m };
   // 💋: смотрит на Большого, он близко, видно, и поцелуй сработает
-  if (G.autoStyle === "careful" && gameInv().kisses > 0 && l.kissCd <= 0 && !inSafe(l) && G.big.stun <= 0 && G.big.blush <= 0 && G.big.hugCd <= 0 &&
+  if (G.autoStyle === "careful" && invOf(l).kisses > 0 && l.kissCd <= 0 && !inSafe(l) && G.big.stun <= 0 && G.big.blush <= 0 && G.big.hugCd <= 0 &&
     dist(l, G.big) < CFG.KISS_RANGE * A.kissReach && angDiff(l.dir, Math.atan2(G.big.y - l.y, G.big.x - l.x)) < A.kissAim &&
     los(l.x, l.y, G.big.x, G.big.y, seeSolidAt)) inp.kiss = true;
 }

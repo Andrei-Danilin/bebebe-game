@@ -250,3 +250,18 @@ test("SPEC-113 AC 10: a snapshot that agrees with where the client had the hero 
   const e2 = reconcile(view, hero, { x: hero.x, y: hero.y }, 1);
   assert.ok(e2 < CFG.ONLINE.DEAD_ZONE && predictor.skipped === 1, "the corrected place is the new trail: an agreeing snapshot skips");
 });
+
+// SPEC-122 AC 6: a kid who is back in his seat meets a new input queue on the Room, whose snapshots acknowledge nothing (ackSeq 0) until his next message: the steps the old queue had played are not replayed
+test("after a new queue on the Room (ackSeq back to 0) the steps already played are not replayed: the hero stays where the Room has him", () => {
+  const view = createGame({ world: "park", n: 1, seed: 1, mode: "online-a", slots: [{ slot: "p1", kind: "player" }, ...[1, 2, 3, 4].map(i => ({ slot: "bot" + i, kind: "bot" }))] });
+  calm(view);
+  const hero = view.littles[0];
+  resetPredict(hero.x, hero.y);
+  for (let k = 0; k < 90; k++) predictStep(view, hero, { mx: 1, my: 0, tiptoe: false });
+  for (let k = 0; k < 30; k++) predictStep(view, hero, { mx: 0, my: 0, tiptoe: false });   // he stands
+  const stood = { ...predictor.logic };
+  reconcile(view, hero, stood, predictor.n);                                              // the Room has played them all
+  for (let k = 0; k < 3; k++) predictStep(view, hero, { mx: 0, my: 0, tiptoe: false });
+  reconcile(view, hero, stood, 0);                                                        // back: the new queue has played nothing
+  assert.ok(Math.hypot(predictor.logic.x - stood.x, predictor.logic.y - stood.y) < 1, `the hero moved ${(predictor.logic.x - stood.x).toFixed(1)} px`);
+});

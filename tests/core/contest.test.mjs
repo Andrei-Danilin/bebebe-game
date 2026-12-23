@@ -2,7 +2,7 @@
 // Plain Node: npm run test:core.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, REWARD, checkContacts, computeReward, contestOf, createGame, freshProgress, levelResult, updateDowned, withGame } from "../../src/core/index.js";
+import { CFG, REWARD, autopilot, checkContacts, computeReward, contestOf, createGame, freshProgress, levelResult, logEvent, step, updateDowned, withGame } from "../../src/core/index.js";
 
 const DT = CFG.STEP;
 const pops = g => g.fx.filter(e => e.type === "pop" && e.key === null).map(e => ({ text: e.args[0], x: e.x, y: e.y }));
@@ -121,4 +121,48 @@ test("contest lines of computeReward, in order; a loss pays hugs and rescues onl
   assert.deepEqual(lines, [{ reason: "hugs", amount: 4 * REWARD.PER_HUG }, { reason: "rescues", amount: 2 * REWARD.PER_RESCUE }, { reason: "lastHug", amount: REWARD.LAST_HUG }, { reason: "badges", amount: 2 * REWARD.BADGE }]);
   const lost = computeReward(freshProgress(), { ...result, win: false });
   assert.deepEqual(lost.lines, [{ reason: "hugs", amount: 4 * REWARD.PER_HUG }, { reason: "rescues", amount: 2 * REWARD.PER_RESCUE }]);
+});
+
+// SPEC-122: a slot's counts are its kid's own: not a bot's who played for him, nothing from before the kid took the slot
+test("a kid's counts leave out what a bot did in his slot and what was done there before him", () => {
+  const { g, l0 } = hugScene({ kind: "bot" });
+  const slot = l0.slot, counts = isKid => withGame(g, () => levelResult(true, isKid)).perSlot[slot];
+  hugNow(g);                                                       // the bot's hug
+  assert.equal(counts().hugs, 1, "a bot's slot counts the bot's own");
+  assert.equal(counts(s => s === slot).hugs, 0, "a kid's slot does not count the bot's hug");
+  withGame(g, () => logEvent("hug", { who: l0.id, kind: "player" }));
+  assert.equal(counts(s => s === slot).hugs, 1, "his own hug counts, whoever plays the slot now");
+  l0.countFrom = g.eventSeq;                                       // another kid takes the slot
+  withGame(g, () => { logEvent("star", { who: l0.id }); logEvent("rescued", { who: 1, by: "player", helper: l0.id }); });
+  const c = counts(s => s === slot);
+  assert.deepEqual([c.hugs, c.rescues, c.starCoins], [0, 1, CFG.STAR_COINS]);
+});
+
+test("a rest counts as a player's rest by who fell, not by who holds the slot when the time runs out", () => {
+  const rests = (fell, now) => {
+    const g = createGame({ world: "park", n: 2, seed: 11, slots: [{ slot: "p1", kind: "player" }, { slot: "p2", kind: "player" }] });
+    const l = g.littles[0];
+    l.kind = fell;
+    for (const o of g.littles.slice(1)) Object.assign(o, { state: "rest", restTimer: 1e9 });
+    Object.assign(g.big, { x: 480, y: 320, dir: 0, state: "chase", stun: 0, slip: 0, blush: 0, pushCd: 0, noPush: 0 });
+    Object.assign(l, { x: 510, y: 320, state: "ok", invuln: 0, task: "idle" });
+    withGame(g, checkContacts);                                    // Dad pushes him
+    assert.equal(l.state, "down");
+    Object.assign(l, { kind: now, downTimer: 0 });
+    withGame(g, () => updateDowned(DT));
+    return [g.stats.rests, g.stats.playerRests];
+  };
+  assert.deepEqual(rests("player", "bot"), [1, 1], "the kid fell, a bot holds the slot: the kid's rest");
+  assert.deepEqual(rests("bot", "player"), [1, 0], "the bot fell, a kid holds the slot: not a player's rest");
+});
+
+test("the autopilot throws the kid's own kisses (an online game has no shared stock)", () => {
+  const g = createGame({ world: "park", n: 1, seed: 11, mode: "online-a", slots: [{ slot: "p1", kind: "player", kisses: 2 }] });
+  const l = g.littles[0];
+  Object.assign(g.big, { x: 480, y: 320, dir: 0, state: "look", timer: 1e9 });
+  Object.assign(l, { x: 480 - 3 * l.r - g.big.r, y: 320, dir: 0 });
+  g.items = []; g.safeZone = null;
+  withGame(g, () => autopilot(true, "careful"));
+  for (let i = 0; i < 60 && l.kisses === 2; i++) step(g, DT);
+  assert.equal(l.kisses, 1);
 });

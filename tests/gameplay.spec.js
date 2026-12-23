@@ -1050,6 +1050,8 @@ test.describe("on a touch screen", () => {
     expect(p1.x + p1.w).toBeLessThan(960 / 2);
     expect(p2.x).toBeGreaterThan(960 / 2);
     expect(Math.min(p1.y, p2.y)).toBeGreaterThan(640 / 2);
+    // and the two keep their own colours on the ground: blue and green
+    expect(await page.evaluate(() => [0, 1].map(i => window.__bb.model(i).ring.material.color.getHexString()))).toEqual(["3b82f6", "22c55e"]);
   });
 });
 

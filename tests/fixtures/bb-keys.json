@@ -308,6 +308,7 @@
  "qualityFrame": "function",
  "trick": "getter",
  "trickMeshes": "function",
+ "syncTrick3D": "function",
  "bellHud": "getter",
  "tipCard": "getter",
  "openTip": "function",

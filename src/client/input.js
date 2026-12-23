@@ -14,7 +14,7 @@ import { closeNewItems, tryNewItems } from "./rewards.js";
 import { canvas, PHONE, rotateWall, setAfterFit, simMode, UH, UW } from "./screen.js";
 import { cardCancel, cardOpen, cardStep, moveCardFocus, pressCard } from "./ui/card.js";
 import { clickSound, initAudio, playSound } from "./sound.js";
-import { inWardrobe, mode, ui } from "./state.js";
+import { inWardrobe, mode, onEndScreen, ui } from "./state.js";
 import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
 import { albumKey, albumPad } from "./ui/character/album.js";
 import { homeKey, homePad } from "./ui/home.js";
@@ -38,10 +38,10 @@ const keys = new Set();
 // The screens with a ring (and the home screen) are not in this table: they use RINGS below.
 const padPlays = pad => G.players === 1 || pad < G.players;   // the pad of player n presses for player n (one player: any pad)
 const padPlayer = pad => (G.players === 1 ? 0 : pad);
-// the win and lose screens' keys are play's kiss and kit keys: a kid still pressing them must not skip the stars
-const winKeysOpen = () => performance.now() - ui.modeAt >= LOOK.WIN_KEY_GUARD_MS;
+// a kid still pressing play's keys, pad or buttons must not skip the stars: the win and lose screens take no key, pad button or tap for their first LOOK.WIN_KEY_GUARD_MS
+const endOpen = () => !onEndScreen() || performance.now() - ui.modeAt >= LOOK.WIN_KEY_GUARD_MS;
 // the end screens' keys: OK and the pad's A / Start take `ok`, Q and the pad's B the map
-const endKeys = ok => [{ keys: OK, when: winKeysOpen, tap: true, act: ok }, { pad: [0, 9], tap: true, act: ok }, { keys: ["KeyQ"], when: winKeysOpen, act: toMap }, { pad: [1], act: toMap }];
+const endKeys = ok => [{ keys: OK, pad: [0, 9], when: endOpen, tap: true, act: ok }, { keys: ["KeyQ"], pad: [1], when: endOpen, act: toMap }];
 const inLooks = () => inWardrobe() && ui.wardrobePage === "looks";
 const mapOk = () => { if (!openMapTab()) chooseStop(mapSelN()); };
 const okTipCard = () => { if (ui.tipPlay) tap(); okTip(); };   // SPEC-048: after Play OK starts the level (the sound is the Play press's)
@@ -123,6 +123,7 @@ export function toGame(e) {
 // SPEC-025: this frame's buttons belong to an older screen (a tap, key or pad press changed it since it was drawn: state.js
 // screenChanged) — a pointer then does nothing until the next frame draws the screen shown now
 const staleButtons = () => !simMode && ui.buttonsGen !== ui.screenSeq;   // (sim draws nothing: no list is older than the screen)
+const deadTap = () => staleButtons() || !endOpen();   // a tap that presses no button: an older screen's list, or an end screen that has just opened
 const hitButton = p => ui.buttons.find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
 export const buttonKey = b => b.id || b.act.name;   // the one name of a button: its id, else its action's (OK, Done have no id) — a press that waits for its release, `__bb.tapButton` and `buttonRects` all use it
 // SPEC-047: a key (Enter, Space, a letter) or the pad's A pressing a menu button sounds like a pointer press
@@ -243,6 +244,14 @@ function pressOnRelease(e, stale) {
   const hit = hitButton(toGame(e));
   if (hit && buttonKey(hit) === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
 }
+// a tap on the canvas while a field is open closes it and keeps what was typed (a name is saved, a full room code is joined), and is spent; on a button of the room's code screen the field closes without
+// joining and the button does its own thing. → true: the tap is spent
+function tapAway(hit) {
+  if (!nameInput) return false;
+  const spent = !(hit && nameInput.slot === "room");
+  closeNameInput(spent);
+  return spent;
+}
 // called once by main.js, in the start order of the one-file game
 export function initInput() {
   setAfterFit(afterFit);                                      // SPEC-039: fit() keeps the name input in place (the hook, so screen.js imports no input)
@@ -270,11 +279,11 @@ export function initInput() {
     if (rotateWall()) return;                          // SPEC-038: the "turn your device" overlay is on — nothing under it reacts
     if (artHolding()) return;   // SPEC-048: a screen change waits for its pictures — a tap goes to nothing
     initAudio();
-    if (nameInput) { closeNameInput(true); return; }   // тап мимо поля — имя сохраняется
     // SPEC-025: in the frame that changed the screen the drawn buttons (and the screen-wide taps: next comic page, resume,
     // close the card) belong to the old screen — they do nothing; a stick, a swipe or a drag still starts
-    const stale = staleButtons(), p = toGame(e);
+    const stale = deadTap(), p = toGame(e);
     const hit = stale ? null : hitButton(p);
+    if (tapAway(hit)) return;
     // SPEC-017: на карте и в главах истории кнопки срабатывают на отпускании — палец, сдвинутый вбок, листает миры / главы
     if (swipes()) {
       ui.mapSwipe = { id: e.pointerId, x: p.x, y: p.y, hit: hit ? buttonKey(hit) : null, mode };

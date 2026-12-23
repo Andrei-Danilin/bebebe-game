@@ -56,6 +56,26 @@ test("SPLASH is a pop text in all four languages", async ({ page }) => {
   expect(new Set(Object.values(t)).size, "four different words").toBe(4);
 });
 
+test("the ice-cream truck turns by time, not by frame", async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const b = window.__bb; b.world = "city"; b.level = 4; b.startGame(1); b.big.stun = 99; });
+  await frames(page);
+  // the same 0.1 s as one frame and as ten: the truck has turned the same angle, part of the way
+  const r = await page.evaluate(() => {
+    const b = window.__bb, st = b.trick.st;
+    const turned = steps => {
+      st.dir = 0; b.syncTrick3D(1000); b.syncTrick3D(1010);
+      st.dir = -Math.PI / 2;
+      for (let i = 1; i <= steps; i++) b.syncTrick3D(1010 + 0.1 * i / steps);
+      return b.trickMeshes().trucks[0].rot;
+    };
+    return [turned(1), turned(10)];
+  });
+  expect(r[0]).toBeGreaterThan(0.2);
+  expect(r[0]).toBeLessThan(Math.PI / 2);
+  expect(r[1]).toBeCloseTo(r[0], 5);
+});
+
 test("the City's ice-cream truck is an animated group: one per level, not batched, and the picture follows the core", async ({ page }) => {
   const errors = await openGame(page);
   const r0 = await page.evaluate(() => { const b = window.__bb; b.world = "city"; b.level = 4; b.startGame(1); b.big.stun = 99; return { t: b.trick, m: b.trickMeshes() }; });

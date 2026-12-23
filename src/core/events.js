@@ -10,7 +10,7 @@ import { G } from "./active.js";
 // the index of the oldest event once the log is full (a game stays plain data: structuredClone keeps the ring whole). Every reader (filter,
 // find, some, map, length, for … of) works as before, in time order, while the log has not wrapped; pushEvent overwrites the oldest event once
 // it is full instead of splicing the whole log down at every event. After a wrap the array is not in time order: orderedEvents(g) is (the
-// __bb.events getter and the balance report read that); counting readers (perSlotCounts) do not care. The cap is read at each push (tests change it).
+// __bb.events getter and the balance report read that); a reader that counts from a point on (perSlotCounts) asks eventsSince. The cap is read at each push (tests change it).
 /** @param {{ events: GameEvent[], eventsHead: number, eventSeq?: number }} g @param {GameEvent} e */
 export function pushEvent(g, e) {
   const max = CFG.EVENT_LOG_MAX, ev = g.events;

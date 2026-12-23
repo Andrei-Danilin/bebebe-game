@@ -167,7 +167,7 @@ export function drawMinimap(t) {
   const r = minimapRect(), A = mmAlpha, key = [r.x, r.y, r.w, r.h, VIEW, A].join(":"), every = 1 / LOOK.MINIMAP_HZ, p = painted;
   if (key !== p.key || G !== p.game || Math.abs(t - p.t) >= every || Math.abs(G.stats.time - p.gt) >= every) {
     const cv = p.cv || (p.cv = document.createElement("canvas")), w = Math.ceil((r.w + 2 * MM_PAD) * VIEW), h = Math.ceil((r.h + 2 * MM_PAD) * VIEW);
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; p.pic = { cv, w: w / VIEW, h: h / VIEW }; }
+    if (!p.pic || cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; p.pic = { cv, w: w / VIEW, h: h / VIEW }; }
     paintMinimap(cv.getContext("2d"), r, t, A);
     Object.assign(p, { key, game: G, t, gt: G.stats.time }); mmPaints++;
   }

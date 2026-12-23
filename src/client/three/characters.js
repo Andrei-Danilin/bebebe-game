@@ -6,7 +6,7 @@ import { GLOVES, TAU } from "../../core/config.js";
 import { noGameRng } from "../../core/util.js";
 import { BIG_SKINS } from "../../core/wardrobe.js";
 import { KID_HEAD_R, LOOK } from "../look.js";
-import { P_COLORS } from "../outfits.js";
+import { heroColor } from "../outfits.js";
 import { simMode } from "../screen.js";
 import { dressBoss } from "./bosses.js";
 import { addDadExtra, addKidExtra } from "./extras.js";
@@ -210,7 +210,7 @@ export function buildLittleModel(look, isPlayer, pid = 0, glove = null) {
   addHair(head, look); const extra = addKidExtra(head, rig, look);   // SPEC-078: the accessory (null: none), made before the shadows are set like the hat
   let ring = null;
   if (isPlayer) {
-    ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 28), new THREE.MeshBasicMaterial({ color: P_COLORS[pid], transparent: true, opacity: 0.9, depthWrite: false }));
+    ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 28), new THREE.MeshBasicMaterial({ color: heroColor(pid), transparent: true, opacity: 0.9, depthWrite: false }));
     ring.material.userData.own = true;
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; root.add(ring);
   }

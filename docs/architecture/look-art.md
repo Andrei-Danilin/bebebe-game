@@ -163,6 +163,7 @@ A big picture (the comics, the tutorial sheets, `howto_card`, the map pages, the
 ### Characters
 
 - **Kids.** The head group is scaled by `KID_LOOK.head` (hats and hair grow with it; logic sizes unchanged); dot eyes, cheeks (`face.cheeks`), a small smile. `nameTagH()` (the name tag point) and the shield bubble follow `KID_LOOK` (`tagTop`, `bubblePad`).
+- **The hero's colour** (name tag, rest timer, ground ring): `heroColor(id)` of `outfits.js`: `P_COLORS` by player; online always player 1's, whatever the slot.
 - **Clothes.** `makeLook` also carries `bands` (the rainbow jacket's colours, pattern `rainbow`: torus rings following the body capsule + a collar), `long` (the detective coat's hem cylinder), `overalls` (bib + two straps + buttons on the body) and `pantStripes` (three thin boxes per trouser leg). These parts are listed in `model.outfit`
   (`{ piece, mesh }`; `__bb.outfit3D(i | "p1" | "p2")`, drawn). New items are appended to `JACKETS` / `PANTS`, because saved outfits are indexes.
 - **Accessories.** `three/extras.js` builds them from plain shapes like the hats: `addKidExtra(head, rig, look)` and `addDadExtra(head, body, lookId, id)` return a group tagged `userData.extra` (null for none), added before the shadows are set.

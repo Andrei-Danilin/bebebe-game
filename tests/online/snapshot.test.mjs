@@ -4,7 +4,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, createGame } from "../../src/core/index.js";
 import { decodeBig, decodeEcon, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
-import { scared } from "../../src/core/hearing.js";
+import { bigMark, scared } from "../../src/core/hearing.js";
+import { bigCalm } from "../../src/core/vision.js";
+import { withGame } from "../../src/core/index.js";
 import { drainEvents, makeGame, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = i => ({ name: { adj: i, animal: i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 5, kits: 3 }, entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null });
@@ -88,6 +90,33 @@ test("SPEC-062: Dad's hug cooldown goes in the snapshot (`hc`) when it is not ze
   assert.equal("hc" in z.big, false, "a zero is left out (the budget)");
   decodeBig(view.big, z.big);
   assert.equal(view.big.hugCd, 0);
+});
+
+// SPEC-122: what the marks over Dad and his calm cone read
+test("Dad's marks and calm cone: the view game shows what the Room's game shows", () => {
+  const view = viewOf("park", 1);
+  const states = [
+    ["💦", true, { noPush: 0.004 }], ["✈", false, { watch: 0.004 }], ["🧁", false, { cake: 3 }], ["👂", false, { noise: CFG.NOISE_WARN }],
+    ["", false, { noise: CFG.NOISE_WARN - 0.001 }], ["❓", false, { state: "look", hearTurnT: 0.004 }], ["❓", false, { state: "look", hearLook: 0.004 }], ["", false, {}]];
+  for (const [mark, calm, patch] of states) {
+    const g = makeGame({ world: "park", n: 1, slots: [human(0)] }, { seed: 3 });
+    Object.assign(g.big, { state: "wander" }, patch);
+    const s = JSON.parse(JSON.stringify(snapshotOf(g, 1, [])));
+    decodeBig(view.big, s.big);
+    const read = q => withGame(q, () => [bigMark(), bigCalm()]);
+    assert.deepEqual(read(g), [mark, calm], "the Room: " + JSON.stringify(patch));
+    assert.deepEqual(read(view), [mark, calm], "the view game: " + JSON.stringify(patch));
+  }
+});
+
+test("a snapshot without the fields of Dad's marks reads them as 0", () => {
+  const g = makeGame({ world: "park", n: 1, slots: [human(0)] }, { seed: 3 }), view = viewOf("park", 1);
+  const s = JSON.parse(JSON.stringify(snapshotOf(g, 1, [])));
+  for (const k of ["np", "wt", "ck", "ns", "ht", "hl"]) assert.equal(k in s.big, false, k + ": a zero is left out");
+  Object.assign(view.big, { noPush: 1, watch: 1, cake: 1, noise: 1, hearTurnT: 1, hearLook: 1 });
+  decodeBig(view.big, s.big);
+  const B = view.big;
+  assert.deepEqual([B.noPush, B.watch, B.cake, B.noise, B.hearTurnT, B.hearLook], [0, 0, 0, 0, 0, 0]);
 });
 
 // the client joins a snapshot's prints on arrival (decodeTrail) and decodes the trick again in every drawn frame that shows it (decodeTrick)

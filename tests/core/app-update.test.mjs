@@ -16,7 +16,7 @@ import { verifyManifest } from "../../src/client/app-manifest.js";
 
 const { signBundle } = createRequire(import.meta.url)("../../scripts/app-bundle.js");
 
-const CFG = { MANIFEST_URL: `${BASE}app-update.json`, BUNDLE_BASE: BASE, CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 0.05, MANIFEST_WAIT: 0.05, PUBLIC_KEY: pair.publicKey };
+const CFG = { MANIFEST_URL: `${BASE}app-update.json`, BUNDLE_BASE: BASE, CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 0.05, FLUSH_RETRY: 5, MANIFEST_WAIT: 0.05, PUBLIC_KEY: pair.publicKey };
 const later = (ms = 15) => new Promise(r => setTimeout(r, ms));
 const CURRENT = { version: "aaaa1111", built: 1000 };   // the bundle (or the built-in files) that runs, in the plugin's terms
 
@@ -593,6 +593,18 @@ test("Play: a save write that answered false (never a throw) is no install eithe
   const failed = playRig({ store: { ...PLAY, downloaded: true }, settled: async () => false });
   await failed.u.check(); failed.u.tick(); await later();
   assert.ok(!failed.log.includes("complete"), "the saves are not safe");
+});
+
+test("Play: while a downloaded update waits and the saves cannot be written, the write is tried every FLUSH_RETRY seconds, not at every frame", async () => {
+  let writes = 0;
+  const { u, log, clock } = playRig({ store: { ...PLAY, downloaded: true }, settled: async () => ++writes > 2 });
+  await u.check();
+  for (let i = 0; i < 5; i++) { u.tick(); await later(); }
+  assert.equal(writes, 1, "one try, the next frames wait");
+  clock.t += CFG.FLUSH_RETRY * 1000; u.tick(); await later(); u.tick(); await later();
+  assert.equal(writes, 2);
+  clock.t += CFG.FLUSH_RETRY * 1000; u.tick(); await later();
+  assert.deepEqual([writes, log.filter(l => l === "complete").length], [3, 1], "installed once the write works");
 });
 
 test("on the web nothing runs: no updater, the tick is a no-op, and Update now is a plain failure the screen says", async () => {

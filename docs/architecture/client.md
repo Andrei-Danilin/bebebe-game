@@ -291,9 +291,11 @@ Functions of `nav.js`, `level.js`, `payout.js`, `scenes.js`, `menus.js`, `flow.j
 
 **Pause, win, lose.**
 
-- Pause: `resumeGame()`, **`toMap()`**, **`toHome()`** (both = `leaveLevel()` + `clearTutorial()` + `resetWorld(G.players)` (the showcase) + the mode; `toMap` also sets `mapSel = null`, so the ring is back on the bouncing next level; Q / pad B → map).
+- Pause: `resumeGame()`, **`toMap()`**, **`toHome()`** (both = `leaveLevel()` + `clearTutorial()` + `resetWorld(G.players)` (the showcase) + the mode; `toMap` also sets `mapSel = null`, so the ring is back on the bouncing next level; Q / pad B → map). `clearTutorial()` puts back the world and level the menus had before a tutorial, however it is left.
 - Win: `nextLevel()` (after level 20 → `toMap()`; it never goes past `unlocked`: then the map), `toMap()`, `shopAfterWin()` (level + 1 clamped to `unlocked`, `resetWorld`, `openShop("map")`).
 - Lose (the players' 3rd rest; the core's `result` with `win: false`): `applyGameEvent` pays it through `payLevel` (as leaving early) and `setMode("lose")`. The screen is `losePhone()` / `loseDesktop()` of `ui/win.js` (picked by `END_PHONE` / `END_DESK` of `ui/screens.js`): the title `L().lose(name)` (`loseTitle`: the boss's name on level 20, else the typed name of Dad), the picture `lose_scene` (`LOSE_ART`; two emoji without it), the line `loseSub`, the earned lines (`drawLoseCoins`: the reward lines, or `loseNoCoins`), and `endActions()`: **Try again** (`retryLevel`) and **Map**; online one button back to the room. `LOOK.LOSE_DESK`, `LOOK.LOSE_PHONE`, `LOOK.PAPER.loseBox` are its numbers. Keys: the `lose` entry of `ACTIONS` in `input.js` (Enter / Space / pad A / Start = Try again, Q / pad B = the map; Escape = the map through `goBack`). The music is the level's track (as on the win screen); the `lose` jingle already played in the beat.
+- **End screens' guard.** For `LOOK.WIN_KEY_GUARD_MS` after the win or lose screen opens, its keys, pad buttons and taps do nothing (one predicate, `endOpen` of `input.js`; online end screens too).
+- **A tap while a field is open** (`tapAway` of `input.js`) closes it and keeps what was typed (a name is saved, a full room code joins); on a button of the room's code screen the field closes without joining and the button acts. Back from the code screen closes the field too.
 
 ### State
 
