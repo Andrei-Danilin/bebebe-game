@@ -6,7 +6,7 @@
 //  - Play: in auto mode a p95 of the frame times above p95Ms (D-17) over windowS seconds, for afterS seconds, drops one tier (a pause, a menu, a level just built or a hidden tab do not count); never up
 //    during a run. The shadow map and the pixel ratio change at once; the MSAA and the decor at the next level build or pause.
 //  - A touch device is never probed: auto starts at LOOK.QUALITY.touchStart (SPEC-097), no retry, no note; the note (once per session, SPEC-075) comes only below that tier.
-//  - SPEC-123: a touch device remembers a step down: the next LOOK.QUALITY.retryStarts starts begin at that tier, then touchStart is tried again.
+//  - SPEC-123: a touch device remembers a step down: for LOOK.QUALITY.retryDays days it starts at that tier, then touchStart is tried again.
 //  - The Settings screen and the grown-ups page: Auto / High / Medium / Low (setQualityMode), saved and applied at once.
 // Client module.
 

@@ -69,7 +69,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - `resolveWalls` (`src/core/path.js`) reads the move-blocking walls as a flat numeric array, cached in a `WeakMap` by obstacle list and built again when the list grows.
     The invariant: a wall already in a list is never moved, re-flagged (`move`) or replaced in place; code that does so must invalidate the cache.
   - The dizzy watcher of `secrets.js` keeps a sliding window maximum, so a step does not go over the whole window again.
-  - Paired run (36 identical games, 125,630 identical steps, medians of 5 alternating runs before / after these two), ms per step: median 0.0357 / 0.0236 (-34 %), mean 0.0518 / 0.0397 (-23 %), p95 0.1351 / 0.1091 (-19 %, just short of the 20 % goal).
+  - Paired run (36 identical games, 125,630 identical steps, medians of 7 alternating runs before / after these two), ms per step: median 0.0370 / 0.0252 (-32 %), mean 0.0541 / 0.0419 (-23 %), p95 0.1395 / 0.1138 (-18 %, just short of the 20 % goal).
 
 ## Worlds and level keys
 
