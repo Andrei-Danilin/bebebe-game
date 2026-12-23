@@ -789,3 +789,7 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-122, review P8) Sizes of the resident sprites: 20.7 MB decoded, many drawn small (`docs/reviews/2026-12-fable-2.md`).
 - (SPEC-122, review, after the closed test) One place for entering and leaving a level (`menus.js`, `level.js`, `payout.js`), the phone / desktop twins of `ui/`, splitting the longest functions when a spec touches them (`docs/reviews/2026-12-fable-2.md`).
 - (SPEC-123 AC 3, review B16) `steerPoint` (`src/core/path.js`) runs A* again every step while the path is empty (654 of 13 751 A* runs in 36 autopilot games, 171 of them to another cell); waiting for `repath` after an empty result changes the games (other signature), so it was left.
+- (SPEC-123) `fadeRoofs` (`three/housekit.js`) repeats `fadeStep` (`three/sync.js`); one shared fade step could serve roofs, trees and bushes.
+- (SPEC-123) The fade goals and distances in `fadeFoliage` (`three/sync.js`: 0.35, 0.45, 80, 90, 30, 40) belong in `LOOK`.
+- (SPEC-123) `tests/look3d.spec.js` SPEC-112 AC 7: the geometry count depends on timing on a slow machine (Dad's house roof comes back into view); it happens on master too.
+- (SPEC-123) `playersOf()` (`src/core/secrets.js`) allocates a filtered list each step.

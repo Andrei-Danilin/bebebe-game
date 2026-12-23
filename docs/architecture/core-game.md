@@ -65,6 +65,11 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
 - **Step modes**: `step(g, dt)` takes the `dt` the caller passes, and every caller passes `CFG.STEP` (1/60 s): live play (through the accumulator), sim mode, `simRun`, the autopilot, `npm run balance`, `npm run test:core`, `npm run bench:core` and the server. So the same inputs give the same game on any screen, and the balance report measures the game players get.
   Determinism is tested at the fixed step (`tests/core/run.test.mjs`, `tests/core/step.test.mjs`).
 - **Speed** (`npm run bench:core`, `scripts/bench-core.js`): 100 games side by side, 60 game-seconds at 60 steps/s (1 autopilot player + 4 bots each; a won room stops). The target is p95 ≤ 1 ms per game step; on a laptop it measured a median ~0.03 ms and p95 ~0.12 ms, and about 3 ms to build a game. Not a gate.
+- **What keeps a step cheap.**
+  - `resolveWalls` (`src/core/path.js`) reads the move-blocking walls as a flat numeric array, cached in a `WeakMap` by obstacle list and built again when the list grows.
+    The invariant: a wall already in a list is never moved, re-flagged (`move`) or replaced in place; code that does so must invalidate the cache.
+  - The dizzy watcher of `secrets.js` keeps a sliding window maximum, so a step does not go over the whole window again.
+  - Paired run (36 identical games, 125,630 identical steps, medians of 5 alternating runs before / after these two), ms per step: median 0.0357 / 0.0236 (-34 %), mean 0.0518 / 0.0397 (-23 %), p95 0.1351 / 0.1091 (-19 %, just short of the 20 % goal).
 
 ## Worlds and level keys
 

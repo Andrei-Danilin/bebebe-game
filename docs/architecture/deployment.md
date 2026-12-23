@@ -283,6 +283,8 @@ The src, assets, audio and tracks names carry the build counter and the content 
 
 **Fetch.**
 
+Where a route below reads several of our caches, this version's come first and the older ones are listed only after a miss in them (`ourMatch`).
+
 - **Navigations and `index.html` are network-first.** The cache answers when the network fails, returns a non-OK status, or takes longer than `NET_TIMEOUT_MS`. Root fallback `./`; the cached shell is looked up in this worker's src cache first.
 - **Shell rule.** A network-fetched `index.html` is stored only into the complete src cache named by its own `<meta name="src-hash">`.
   If there is none yet (the new worker has not finished installing) it is shown but not cached, so a cached shell always has its modules. It is stored under its address **without the query**: a room code or any `?x=` is never a cache key, only the install's two keys, `./` and `./index.html` (SPEC-070).
