@@ -649,6 +649,21 @@ test("a cache of another app on this origin is never read (SPEC-070 review: only
 });
 
 const newModulesSw = () => SW_SRC.replace(`const SRC_HASH = "${SRC_HASH}";`, "const SRC_HASH = \"testnew999\";").replace(/"\.\/src\/client\/art-names\.js\?v=[0-9a-f]+"/, "\"./src/client/art-names.js?v=testnew001\"");
+// SPEC-123: the older caches are listed only after a miss in this version's own
+test("a request the current cache holds is answered without listing the caches; a miss looks in the older ones", async ({ page, context }) => {
+  await openGameHttp(page);
+  await waitForSW(page);
+  const worker = context.serviceWorkers()[0];
+  await worker.evaluate(() => { self.listed = 0; const keys = caches.keys.bind(caches); caches.keys = () => { self.listed++; return keys(); }; });
+  const listed = () => worker.evaluate(() => self.listed);
+  const status = url => page.evaluate(u => fetch(u).then(r => r.status), url);
+  expect(await status("./icons/icon-192.png"), "a cached icon").toBe(200);
+  expect(await listed()).toBe(0);
+  await page.evaluate(async () => (await caches.open("bebebe-b0-src-older")).put("./icons/only-old.png", new Response("old")));
+  expect(await status("./icons/only-old.png"), "only the older cache holds it").toBe(200);
+  expect(await listed()).toBe(1);
+});
+
 test("a new worker with other modules taking over a running page shows the note", async ({ page }) => {
   test.slow();
   const ov = { fn: () => null };

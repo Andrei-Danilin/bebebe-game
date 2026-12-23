@@ -720,3 +720,37 @@ test("SPEC-112 AC 7: an item, a star and a kiss are copies of one prototype: spa
   expect(r.freed, "twelve rounds of spawns and pick-ups free no geometry and no material (a copy shares them with its prototype)").toEqual({ geometries: 0, materials: 0 });
   expect(errors).toEqual([]);
 });
+
+// SPEC-123: the fades go by the real clock: the same opacity after the same time, whatever the frame rate
+test("SPEC-123: tree, bush and roof fades take the same time at 15 and 60 fps", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openGame(page);
+  await play(page, "park", 3);
+  await frames(page);
+  // one synchronous run with a clock of its own, so no frame of the game comes in between
+  const r = await page.evaluate(async () => {
+    const { render3D } = await import("./src/client/three/sync.js");
+    const b = window.__bb, real = performance.now, fades = () => b.look3D("fades").fades;
+    let now = real.call(performance);
+    performance.now = () => now;
+    const draw = (fps, sec) => { for (let i = 0; i < Math.round(sec * fps); i++) { now += 1000 / fps; render3D(now / 1000); } };
+    const away = () => { b.littles.forEach((l, k) => { l.x = 15 * 32 + k * 40; l.y = 10 * 32; }); Object.assign(b.big, { x: 20 * 32, y: 12 * 32 }); };
+    const after = fps => {
+      away(); draw(60, 4);
+      const tree = fades().trees[0], bush = fades().bushes[0], z = b.safeZone;
+      Object.assign(b.littles[0], { x: bush.x, y: bush.y });                 // (a player: a bot does not fade a bush)
+      Object.assign(b.littles[1], { x: tree.x, y: tree.y - 20 });
+      Object.assign(b.littles[2], { x: z.x + z.w / 2, y: z.y + z.h / 2 });
+      draw(fps, 0.4);
+      const f = fades();
+      return [f.trees[0].a, f.bushes[0].a, Math.min(...f.roofs.map(q => q.a))];
+    };
+    try { b.mode = "pause"; return { slow: after(15), fast: after(60) }; }
+    finally { performance.now = real; }
+  });
+  for (const [i, what] of ["tree", "bush", "roof"].entries()) {
+    expect(r.fast[i], `${what}: under way`).toBeLessThan(0.7);
+    expect(r.slow[i], `${what} at 15 fps as at 60`).toBeCloseTo(r.fast[i], 2);
+  }
+  expect(errors).toEqual([]);
+});

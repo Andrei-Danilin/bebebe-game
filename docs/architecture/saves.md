@@ -24,7 +24,7 @@ The pure rules live in `src/core/progress-rules.js`: `freshProgress`, `loadProgr
 
 ### The one key `bebebe-save`
 
-Owned by `save.js`: `{ version, progress, outfits, names, lang, rev, migrated, persist, langAsked, quality, settings, entitlement, online, ... }` (`KNOWN_TOP`; each field is checked by `TOP_VALID`).
+Owned by `save.js`: `{ version, progress, outfits, names, lang, rev, migrated, persist, langAsked, quality, qualityAuto, settings, entitlement, online, ... }` (`KNOWN_TOP`; each field is checked by `TOP_VALID`).
 
 - `version` = `SAVE_VERSION` (3; a schema id in `save.js`, not a `CFG` number).
 - `progress` = the shape in [progress](#progress) (`seen`, `finds`, `secrets` inside it).
@@ -36,12 +36,13 @@ Owned by `save.js`: `{ version, progress, outfits, names, lang, rev, migrated, p
 - `persist` = `{ asked, granted }`.
 - `langAsked` = `false` on the first save of a device with nothing stored (the language screen is due, `langPending()`), `true` after a choice or Escape (`answerLang()` queues the save at once). Older saves have no field and never see the screen.
 - `quality` = the picture quality chosen on the grown-ups page: `"auto" | "high" | "medium" | "low"`; no field = never chosen = auto.
+- `qualityAuto` = `{ tier, day }`: the tier Auto stepped down to in play on a touch device, and the day of it ([look-art.md](look-art.md#quality-tiers)). No field = nothing remembered. A start does not write it, a choice by hand clears it, junk is dropped. Android Auto Backup carries it to a new phone like `quality`.
 - `settings` = the Music and Sounds switches `{ music, sfx, ... }` (anything but `false` is on; no field = every switch on). An old save with `muted: true` and no `settings` turns both off; its `muted` stays as written.
 - `entitlement` = `{ value: "full" | "free", source: "store" | "test", at }`, written only by `setEntitlement`. `"beta"` is never stored. No field = free.
 - `online` = `{ name: { adj, animal }, share }`. `name` is the picked online name, two indices below `CFG.ONLINE.NAME_PARTS`
   (read by `onlineNameField`, written by `setOnlineNameField`). 
   `share` is the percent of an online level's coins for the friends, 0-100 in steps of `CFG.ONLINE.SHARE_STEP` (read by `onlineShareField`, missing or damaged = `SHARE_DEFAULT`; written by `setOnlineShareField`). Unknown fields inside it are kept. It travels with the progress code like `names`.
-- **A device's own fields** are `migrated`, `persist`, `langAsked`, `quality`, `settings`, `entitlement`: a restore and an import keep this device's, and the parents' code leaves them out.
+- **A device's own fields** are `migrated`, `persist`, `langAsked`, `quality`, `qualityAuto`, `settings`, `entitlement`: a restore and an import keep this device's, and the parents' code leaves them out.
 
 **`SAVE_VERSION` rule:** an added field never raises `SAVE_VERSION`, because an older build keeps unknown fields unchanged (hard rule 7) and a raise makes it refuse the parents' code (`codeTooNew`). A changed shape is not allowed (a new field name instead). Only a spec that says why an older build would misread the save raises it, and it then changes `tests/core/save-version.test.mjs`.
 
@@ -228,7 +229,7 @@ A failed probe or an unreadable `bebebe-save` also sets `saveInfo.saveOff`: the 
 
 `BB1.<base64url of the UTF-8 JSON save>.<FNV-1a hex of that JSON>` (no `CompressionStream`).
 
-- The JSON carries `version` and leaves out this device's `migrated`, `persist`, `langAsked`, `quality`, `settings` and `entitlement`.
+- The JSON carries `version` and leaves out this device's `migrated`, `persist`, `langAsked`, `quality`, `qualityAuto`, `settings` and `entitlement`.
 - `readCode` ignores spaces and line breaks. A wrong prefix, part count, base64, checksum or root gives `codeBad`; a higher `version` gives `codeTooNew`.
 - `importSave` takes the `-before-import` snapshot, then the code's save goes through the normal schema (`replaceWith`): this device's migration record and persist answer stay, so its old keys are not merged in.
 - Import accepts codes of every save version: the code is the way to move progress from the web / PWA to a store app (another origin).

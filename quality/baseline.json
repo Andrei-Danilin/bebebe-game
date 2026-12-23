@@ -11,7 +11,7 @@
         "Room.helloNow": 25,
         "Room.onTimer": 14,
         "Room.testHook": 16,
-        "Room.webSocketMessage": 52
+        "Room.webSocketMessage": 47
       },
       "online/src/sim.js": {
         "resultsOf": 21
@@ -71,7 +71,7 @@
       "src/client/save.js": {
         "loadSave": 15,
         "mergeStale": 15,
-        "saveObject": 26
+        "saveObject": 20
       },
       "src/client/screen-art.js": {
         "screenGate": 17
@@ -97,7 +97,7 @@
       "src/client/three/sync.js": {
         "syncBig": 37,
         "syncLittle": 33,
-        "syncScene": 26
+        "syncScene": 18
       },
       "src/client/three/themes.js": {
         "makeBushFor": 15,
@@ -211,7 +211,6 @@
       },
       "src/core/path.js": {
         "clearTo": 15,
-        "resolveWalls": 18,
         "steerPoint": 14
       },
       "src/core/practice.js": {
@@ -506,7 +505,7 @@
     },
     "max-lines-per-function": {
       "online/src/room.js": {
-        "Room.webSocketMessage": 70
+        "Room.webSocketMessage": 67
       },
       "src/client/debug.js": {
         "installDebug": 160
@@ -965,7 +964,7 @@
         "Room.helloNow": 29,
         "Room.onTimer": 17,
         "Room.testHook": 18,
-        "Room.webSocketMessage": 45
+        "Room.webSocketMessage": 44
       },
       "online/src/worker.js": {
         "fetch": 16,
@@ -1006,7 +1005,7 @@
       "src/client/save.js": {
         "loadSave": 18,
         "mergeStale": 26,
-        "saveObject": 38
+        "saveObject": 32
       },
       "src/client/screen-art.js": {
         "screenGate": 20
@@ -1043,7 +1042,7 @@
       "src/client/three/sync.js": {
         "syncBig": 46,
         "syncLittle": 43,
-        "syncScene": 27
+        "syncScene": 16
       },
       "src/client/three/themes.js": {
         "makeBushFor": 19,
@@ -1150,7 +1149,6 @@
       },
       "src/core/path.js": {
         "clearTo": 18,
-        "resolveWalls": 38,
         "steerPoint": 20
       },
       "src/core/practice.js": {
@@ -1754,7 +1752,7 @@
   "duplication": {
     "online/src": 0,
     "scripts": 0.15,
-    "src": 0.52,
+    "src": 0.47,
     "tests": 4.03
   },
   "version": 1

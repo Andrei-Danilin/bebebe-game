@@ -72,6 +72,34 @@ test("dizzy: five turns in 6 s on the move → stars; slower, or standing still,
   assert.deepEqual(found(d).map(e => e.slot), ["p2"]);
 });
 
+test("dizzy fires at the same steps for an uneven spin that stops, turns back and speeds up", () => {
+  const g = scene("park", 3), fired = [];
+  const rateAt = t => {
+    if (t % 17 < 9) return 7 + 2 * Math.sin(t);
+    if (t % 17 < 11) return -9;
+    return -6.5 - Math.cos(t * 3);
+  };
+  let a = 0, seen = 0;
+  for (let i = 0; i < 60 / DT; i++) {
+    const t = i * DT;
+    a += rateAt(t) * DT;
+    Object.assign(g.inputs.p1, t % 23 < 21 ? { mx: Math.cos(a), my: Math.sin(a) } : { mx: 0, my: 0 });
+    step(g, DT);
+    if (found(g, "dizzy").length > seen) { seen++; fired.push(i); }
+  }
+  assert.deepEqual(fired, [242, 842, 1803, 2403, 3047]);   // recorded before SPEC-123
+});
+
+test("a step with nothing new in the log takes no slice of the event ring", () => {
+  const g = scene("park", 3);
+  logEvent("noise", {}); updateSecrets(DT);
+  let slices = 0;
+  g.events.slice = (...a) => { slices++; return Array.prototype.slice.apply(g.events, a); };
+  for (let i = 0; i < 100; i++) updateSecrets(DT);
+  delete g.events.slice;
+  assert.equal(slices, 0);
+});
+
 // A hug by `l` (a player, or a bot told to attack) from behind, as the rules do it
 function hugBy(g, l) {
   g.big.dir = 0; g.big.state = "look";

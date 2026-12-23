@@ -634,3 +634,100 @@ test("SPEC-095 AC 1 / 2: the computer keeps the tier's shadow map, its casters, 
   expect((await look(page)).shadowSize).toBe(2048);
   expect(errors).toEqual([]);
 });
+
+// SPEC-123: a touch device remembers that it stepped down (bebebe-save.qualityAuto) and starts there; nothing pins the tier in these tests (a pinned one is never stored)
+test.describe("a touch device remembers its automatic tier (SPEC-123)", () => {
+  test.use({ viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const stepDown = async page => {
+    await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
+    await frames(page);
+    expect((await down(page)).tier).toBe("low");
+  };
+  const quality = page => page.evaluate(() => window.__bb.quality);
+  const remembered = async page => (await storedSave(page)).qualityAuto;
+  // the stored save changed by hand (its copies dropped, so the start reads it), then a new start
+  const startWith = async (page, change) => {
+    await page.evaluate(c => {
+      window.__bb.save.flush();
+      const s = { ...JSON.parse(localStorage.getItem("bebebe-save")), ...c };
+      localStorage.setItem("bebebe-save", JSON.stringify(s)); localStorage.removeItem("bebebe-save-backup"); localStorage.removeItem("bebebe-save-session");
+    }, change);
+    await reloadGame(page);
+  };
+
+  const today = page => page.evaluate(() => Math.floor(Date.now() / 86400000));
+  const written = page => page.evaluate(() => { window.__bb.save.flush(); return [JSON.parse(localStorage.getItem("bebebe-save")).rev, localStorage.getItem("bebebe-save-backup")]; });
+
+  test("a step down in play is stored, and the next start begins there: nothing waits, nothing changes mid-play, the note and Settings say so", async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = await openGame(page, { quality: null });
+    expect(await remembered(page), "nothing until a step down").toBeUndefined();
+    await stepDown(page);
+    const stored = { tier: "low", day: await today(page) };
+    expect(await remembered(page)).toEqual(stored);
+    await reloadGame(page);
+    expect(await quality(page)).toMatchObject({ mode: "auto", tier: "low", steps: 0, pending: false, simplified: true });
+    expect(await look(page), "the renderer was made without MSAA").toMatchObject({ msaa: false, pixelRatio: 1, canvases: 1 });
+    expect(await remembered(page)).toEqual(stored);
+    expect(errors).toEqual([]);
+  });
+
+  test("a start at the remembered tier writes nothing: rev and the backup stay", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openGame(page, { quality: null });
+    await startWith(page, { qualityAuto: { tier: "low", day: await today(page) } });
+    const before = await written(page);
+    await reloadGame(page);
+    expect((await quality(page)).tier).toBe("low");
+    expect(await written(page)).toEqual(before);
+  });
+
+  test("after retryDays, or with a day ahead of the clock, the start tier is tried again", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openGame(page, { quality: null });
+    const n = await page.evaluate(() => window.__bb.CFG.QUALITY.retryDays), now = await today(page);
+    await startWith(page, { qualityAuto: { tier: "low", day: now - n + 1 } });
+    expect((await quality(page)).tier, "the last remembered day").toBe("low");
+    for (const day of [now - n, now + 2]) {
+      await startWith(page, { qualityAuto: { tier: "low", day } });
+      expect(await quality(page), String(day - now)).toMatchObject({ mode: "auto", tier: "medium", simplified: false });
+      expect(await remembered(page), String(day - now)).toBeUndefined();
+    }
+  });
+
+  test("a choice by hand forgets it, auto chosen again too", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openGame(page, { quality: null });
+    await startWith(page, { qualityAuto: { tier: "low", day: await today(page) } });
+    await page.evaluate(() => { window.__bb.setQuality("auto"); });
+    expect(await quality(page)).toMatchObject({ mode: "auto", tier: "medium" });
+    expect(await remembered(page)).toBeUndefined();
+  });
+
+  test("the parents' code does not carry it, an import and junk leave it as this device has it", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openGame(page, { quality: null });
+    const now = await today(page), mine = { tier: "low", day: now };
+    await startWith(page, { qualityAuto: mine });
+    const json = await page.evaluate(() => atob(window.__bb.save.code().split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    expect(json).not.toContain("qualityAuto");
+    await page.evaluate(async day => { window.__bb.save.flush(); (await import("./src/client/save.js")).importSave({ ...JSON.parse(localStorage.getItem("bebebe-save")), qualityAuto: { tier: "medium", day } }); }, now);
+    expect(await remembered(page), "the import keeps this device's").toEqual(mine);
+    for (const junk of ["low", ["low", now], { tier: "high", day: now }, { tier: "low", day: -1 }, { tier: "low", day: 1e308 }, { tier: "low", day: [now] }, { tier: "low" }]) {
+      await startWith(page, { qualityAuto: junk });
+      expect((await quality(page)).tier, JSON.stringify(junk)).toBe("medium");
+      await page.evaluate(() => { window.__bb.save.queue(); });             // the next write drops it
+      expect(await remembered(page), JSON.stringify(junk)).toBeUndefined();
+    }
+  });
+});
+
+test("a computer remembers no step down", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => { window.__bbProbeMs = 3; });
+  await openGame(page, { quality: null });
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
+  await frames(page);
+  expect((await down(page)).tier).toBe("medium");
+  expect((await storedSave(page)).qualityAuto).toBeUndefined();
+});

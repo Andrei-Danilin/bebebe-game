@@ -123,6 +123,7 @@ Node only, no dependency. Results and prices: `docs/server-capacity.md`, `docs/r
 
 `online/src/room.js`: one Durable Object per code.
 - **Hibernation API** (`ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose` / `webSocketError`); per-socket `{ slot, nd? }` in the socket attachment (`nd`: the network-debug flag; no token; a socket the Room closed is written `{ slot: null, at, closed: 1 }` and every later message from it is ignored). `this.atts` (`Attachments` of `limits.js`) caches the deserialised attachments per socket object, so a tick does not deserialise one per kid; it is rebuilt from the platform after an eviction (every write goes through `atts.set`). A socket the Room closes itself (a flood, a message over `MAX_MSG`, a hello it turns away) goes the way of a dropped one (`cut`: the slot is away at once, a bot plays it, `REJOIN_TIME` and the crown as for any drop); a socket replaced by the same token, `removed` and a closed room stay as they are.
+- **Play messages** (the `ON_PLAY` table: `input`, `econAck`, `resultAck`, `foundAck`, `netdebug`) come many times a second and change no lobby choice: they are handled before the Room builds its "before" text of the lobby's choices.
 - **SQLite** storage (`new_sqlite_classes` migration in `wrangler.toml`); the lobby is one `lobby` key.
 - **Alarms:** one, at the earliest of
   - a dropped slot's expiry (`REJOIN_TIME`);
