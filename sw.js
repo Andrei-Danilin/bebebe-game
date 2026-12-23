@@ -27,16 +27,16 @@ const CACHE_PREFIX = "bebebe-";          // all Pages projects of the account sh
 const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cached copy wins over a slow network
 // SPEC-011: written by npm run precache (scripts/precache.js) — do not edit by hand
 // precache:start
-const SW_BUILD = 18;
-const SW_STRATEGY = "9486860dbb";
-const SW_VERSION = "bebebe-1.1.1-dev-b18";
-const SRC_HASH = "2c5c3fea69";
+const SW_BUILD = 19;
+const SW_STRATEGY = "8dda4f7335";
+const SW_VERSION = "bebebe-1.1.1-dev-b19";
+const SRC_HASH = "0caab498ba";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=84506ab569", "./src/client/app-manifest.js?v=da95a3063c",
+  "./src/client/adaptive.js?v=e1b6d615d9", "./src/client/app-manifest.js?v=da95a3063c",
   "./src/client/app-update.js?v=c51111e3d4", "./src/client/art-names.js?v=3588be2900",
   "./src/client/art.js?v=94682ad0df", "./src/client/audio/engine.js?v=a807fbc5dd",
   "./src/client/audio/music.js?v=ddef310443", "./src/client/audio/sfx.js?v=89c6f7d415",
@@ -44,7 +44,7 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=5efe47b683", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=3a869409cf", "./src/client/finds.js?v=baeac0ef13", "./src/client/flow.js?v=e7246354db",
   "./src/client/fx.js?v=ad0a2148c4", "./src/client/input.js?v=f2b70c05da", "./src/client/inset.js?v=601de0a18f",
-  "./src/client/level.js?v=8ed93904be", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=ae168dbe5a",
+  "./src/client/level.js?v=8ed93904be", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=7eebcf197a",
   "./src/client/main.js?v=d8b75fb4a6", "./src/client/menus.js?v=5fd220633e", "./src/client/move.js?v=bd44f7d105",
   "./src/client/names.js?v=2246d7c92a", "./src/client/native.js?v=5091e9d31f", "./src/client/nav.js?v=08a90c5aca",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=2bcc3b9050",
@@ -55,21 +55,21 @@ const PRECACHE_SRC = [
   "./src/client/ports.js?v=9517df1630", "./src/client/preview-data.js?v=be1f617a6a",
   "./src/client/progress.js?v=a11e12b8d7", "./src/client/quality.js?v=24babeff8e",
   "./src/client/reset.js?v=82cc3e9c45", "./src/client/resume.js?v=b6fd383649", "./src/client/rewards.js?v=7e5d75ab73",
-  "./src/client/save.js?v=5c845af330", "./src/client/scenes.js?v=4b6fa1f37a",
+  "./src/client/save.js?v=c3ef4b9d9c", "./src/client/scenes.js?v=4b6fa1f37a",
   "./src/client/screen-art.js?v=5fa4a51706", "./src/client/screen.js?v=f934672a00",
   "./src/client/secrets.js?v=e5f597c849", "./src/client/shop.js?v=ca05cf2eb9", "./src/client/sound.js?v=534f9cdc67",
   "./src/client/state.js?v=6d84b11d89", "./src/client/storage.js?v=a1bfc8581b",
   "./src/client/three/batch.js?v=1e86809e35", "./src/client/three/blobs.js?v=2a47b2532a",
   "./src/client/three/bosses.js?v=db81e7633e", "./src/client/three/camera.js?v=2c302934f8",
   "./src/client/three/characters.js?v=4911fd5b5b", "./src/client/three/extras.js?v=eecee236e7",
-  "./src/client/three/finds3d.js?v=25af07c7ec", "./src/client/three/housekit.js?v=7de724bdee",
+  "./src/client/three/finds3d.js?v=25af07c7ec", "./src/client/three/housekit.js?v=5e3c281059",
   "./src/client/three/houses-worlds.js?v=4ac07de396", "./src/client/three/houses.js?v=6200e772f0",
   "./src/client/three/look3d.js?v=0eb4b87c37", "./src/client/three/map3d.js?v=6c4eebff85",
   "./src/client/three/mapstate.js?v=9754564ef1", "./src/client/three/materials.js?v=9463fdb1ae",
   "./src/client/three/pools.js?v=9a2ddf4a4a", "./src/client/three/previews.js?v=d622738c64",
   "./src/client/three/rain3d.js?v=cf07bcddff", "./src/client/three/secrets3d.js?v=275719657b",
   "./src/client/three/setup.js?v=9130e550ee", "./src/client/three/snake3d.js?v=0cfcf12fad",
-  "./src/client/three/sync.js?v=605fabbafc", "./src/client/three/themes.js?v=cb74dd66e0",
+  "./src/client/three/sync.js?v=8afd5cdf24", "./src/client/three/themes.js?v=cb74dd66e0",
   "./src/client/three/tier.js?v=b91a1850db", "./src/client/three/tricks3d.js?v=2019f4e797",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=9bdd75e62c",
   "./src/client/tutorial.js?v=989f45008d", "./src/client/ui/artdraw.js?v=dd720fc3e0",
@@ -96,7 +96,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=72624f0df4", "./src/client/ui/win.js?v=fd25f1e6ef",
   "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49",
   "./src/core/active.js?v=32f9ef8fd6", "./src/core/autopilot.js?v=07d136d1cb", "./src/core/big.js?v=01d7b2c962",
-  "./src/core/bots.js?v=23b952cd07", "./src/core/build.js?v=0533f7ba01", "./src/core/compat.js?v=70fa585def",
+  "./src/core/bots.js?v=23b952cd07", "./src/core/build.js?v=c55d37d2de", "./src/core/compat.js?v=70fa585def",
   "./src/core/config.js?v=904555c703", "./src/core/contest.js?v=b35d9d34bc", "./src/core/deploy.js?v=e5c216a986",
   "./src/core/difficulty.js?v=88995a1ad7", "./src/core/economy.js?v=739ad55c2c", "./src/core/events.js?v=52509e7394",
   "./src/core/finds.js?v=b3c108a684", "./src/core/game.js?v=ff3fa26258", "./src/core/grid.js?v=1c2c18a577",
@@ -105,9 +105,9 @@ const PRECACHE_SRC = [
   "./src/core/level/generate.js?v=455b2ff4e4", "./src/core/level/layouts.js?v=07d6472d8e",
   "./src/core/level/load.js?v=dcb44bb10c", "./src/core/level/report.js?v=eda35479d2",
   "./src/core/level/validate.js?v=37887e3ebc", "./src/core/mood.js?v=65a5548f9d",
-  "./src/core/online-reward.js?v=fcff2983d5", "./src/core/path.js?v=3b439f4444", "./src/core/pickup.js?v=ba7e0246bc",
+  "./src/core/online-reward.js?v=fcff2983d5", "./src/core/path.js?v=a192401fbf", "./src/core/pickup.js?v=ba7e0246bc",
   "./src/core/practice.js?v=661ded7b93", "./src/core/progress-rules.js?v=2725a78774",
-  "./src/core/rain.js?v=e9612dbc08", "./src/core/rules.js?v=12dd1739ed", "./src/core/secrets.js?v=89d1f20043",
+  "./src/core/rain.js?v=e9612dbc08", "./src/core/rules.js?v=12dd1739ed", "./src/core/secrets.js?v=c00a73f656",
   "./src/core/snake.js?v=1791476ff3", "./src/core/snapshot.js?v=c99610532d", "./src/core/soundloops.js?v=49a8482ac0",
   "./src/core/tricks/aware.js?v=d70aa68ca3", "./src/core/tricks/bell.js?v=2c8f48f350",
   "./src/core/tricks/footprints.js?v=c59a923788", "./src/core/tricks/index.js?v=53909b2680",
@@ -424,14 +424,20 @@ function wholeTrack(event, key) {
   }
   return flight;
 }
-// the first hit in `names` (this version's caches first), or in every other cache of ours of those kinds when `kinds` is given (the previous generation); never a cache that is not ours
-async function ourMatch(request, match, names, kinds = []) {
-  const older = kinds.length ? (await caches.keys()).filter(n => kinds.includes(kindOf(n)) && !names.includes(n)).reverse() : [];   // newest first
-  for (const name of [...names, ...older]) {
+// the first hit in the caches `names`, in their order
+async function firstHit(request, match, names) {
+  for (const name of names) {
     if (!(await caches.has(name))) continue;
     const hit = await (await caches.open(name)).match(request, match);
     if (hit) return hit;
   }
+}
+// the hit of `names` (this version's caches); after a miss, when `kinds` is given, of every other cache of ours of those kinds (the previous generation); never a cache that is not ours
+async function ourMatch(request, match, names, kinds = []) {
+  const own = await firstHit(request, match, names);
+  if (own || !kinds.length) return own;
+  const older = (await caches.keys()).filter(n => kinds.includes(kindOf(n)) && !names.includes(n)).reverse();   // newest first
+  return firstHit(request, match, older);
 }
 async function audioFetch(event, req) {
   const key = req.url, range = req.headers.get("range");
