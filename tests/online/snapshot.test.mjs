@@ -2,12 +2,12 @@
 // client's view game by the same module — every field the client draws must come out as it went in (to the rounding the encoder says), and the snapshot must stay under MAX_MSG.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, createGame } from "../../src/core/index.js";
+import { CFG, createGame, slotName } from "../../src/core/index.js";
 import { decodeBig, decodeEcon, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
 import { bigMark, scared } from "../../src/core/hearing.js";
 import { bigCalm } from "../../src/core/vision.js";
 import { withGame } from "../../src/core/index.js";
-import { drainEvents, makeGame, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { drainEvents, makeGame, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = i => ({ name: { adj: i, animal: i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 5, kits: 3 }, entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null });
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);

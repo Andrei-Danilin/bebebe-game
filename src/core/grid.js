@@ -127,13 +127,12 @@ export function nearestExit(p) {
   let best = null, bd = Infinity;
   for (const e of (G.dangerZone ? G.dangerZone.exits : [])) { const d = dist(p, e); if (d < bd) { bd = d; best = e; } }
   if (best) return best;
-  const c = freeCellNear(cellIdx(p.x, p.y));             // дверей не знаем — ближайшая свободная клетка снаружи
-  return centerOf(c);
+  return centerOf(freeCellNear(cellIdx(p.x, p.y)));      // дверей не знаем — ближайшая свободная клетка снаружи
 }
 // where kid l lands when he is put out of Dad's house: the door nearest to him, or the free cell next to it when something stands there
 export function exitSpot(l) {
-  const ex = nearestExit(l), c = freeCellNear(cellIdx(ex.x, ex.y));
-  return c === cellIdx(ex.x, ex.y) && !moveSolidAt(ex.x, ex.y) ? ex : centerOf(c);
+  const ex = nearestExit(l), i = cellIdx(ex.x, ex.y), c = freeCellNear(i);
+  return c === i && !moveSolidAt(ex.x, ex.y) ? ex : centerOf(c);
 }
 
 // ---------- Большой и лежащие друзья (SPEC-037) ----------
@@ -164,7 +163,7 @@ export function randomFreePoint() {
   for (let k = 0; k < 300; k++) {
     const cx = Math.floor(rng() * COLS), cy = Math.floor(rng() * ROWS);
     if (G.blockedBig[cy * COLS + cx] || (G.tutorialGame && !G.reachable[cy * COLS + cx])) continue;   // SPEC-029: не за изгородь тренировки
-    const p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+    const p = cellCenter(cx, cy);
     if (dist(p, G.big) > 150) return p;
   }
   return { x: W / 2, y: H / 2 };

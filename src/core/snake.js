@@ -5,8 +5,7 @@
 import { CELL, CFG, COLS, ROWS } from "./config.js";
 import { emit, logEvent } from "./events.js";
 import { findSpot, keepOut, openNeighbours, pathFromKids } from "./finds.js";
-import { cellCenter } from "./grid.js";
-import { bigReach } from "./grid.js";
+import { bigReach, cellCenter } from "./grid.js";
 import { levelSeed } from "./level/generate.js";
 import { dist, distToRect, mulberry32, noGameRng } from "./util.js";
 import { G } from "./active.js";

@@ -6,9 +6,9 @@ import { inSafe, los, seeSolidAt } from "./world.js";
 import { trickHides } from "./tricks/query.js";
 import { G } from "./active.js";
 
-// Большой «спокоен»: в шоке, отдыхает после толчка или краснеет — конус бледный (3D и мини-карта)
 /** Dad can push now: not stunned, lying after a banana, red, standing after a push or resting */
 export const bigCanPush = () => G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0;
+// Большой «спокоен»: в шоке, отдыхает после толчка или краснеет — конус бледный (3D и мини-карта)
 export const bigCalm = () => !!G.big.kind || G.big.stun > 0 || G.big.noPush > 0 || G.big.blush > 0;   // SPEC-022: подобревший идёт домой — луч спокойный
 // многоугольник взгляда Большого в px мира: [x0, y0 (он сам), x1, y1, …] — n + 1 лучей, обрезанных стенами
 // dir — куда он смотрит (по умолчанию G.big.dir; клиент в меню добавляет свой угол поворота)
