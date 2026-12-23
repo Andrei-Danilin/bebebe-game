@@ -174,11 +174,13 @@ export function winNow() {
   if (G.phase === "won" || G.phase === "rain") return;
   if (G.tutorialGame) { G.phase = "won"; logEcon("practiceWin", { step: G.tutorialGame }); return; }   // SPEC-029: тренировка — без экрана победы и награды, дальше по обучению (клиент)
   // SPEC-051: a boss level's win is final only after the coin rain (the win is logged and the jingle plays now, as always)
-  if (isRainLevel()) { logEvent("win", {}); emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" }); startRain(); return; }
-  G.phase = "won";
-  logEvent("win", {}); logEcon("result", levelResult(true)); emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" });
+  const rain = isRainLevel();
+  logEvent("win", {});
+  if (!rain) finishWin();
+  emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" });
+  if (rain) startRain();
 }
-// SPEC-051: the rain is over — the result is final (the win screen pays it)
+// the result is final (the win screen pays it): at the win, or SPEC-051: when the coin rain is over
 export function finishWin() {
   if (G.phase === "won") return;
   G.phase = "won";
@@ -214,15 +216,17 @@ function kissHit(k) {
   emit("pop", { key: "blush", args: [], x: G.big.x, y: G.big.y - 112, color: "#fda4af" });   // выше имени Большого
   if (G.big.hp <= 0) winSoon();                            // последнее полсердечка — победа, как после обнимашки
 }
+// a kiss that met a wall or flew its whole way: it ends with a puff of n stars at (x, y)
+function kissMiss(k, x, y, n, color) { k.done = true; logEvent("kiss", { who: k.owner, result: "miss" }); emit("burst", { kind: "star", x, y, n, color }); }
 export function updateKisses(dt) {
   for (const k of G.kisses) {
     let left = CFG.KISS_SPEED * dt;
     while (left > 0 && !k.done) {
       const s = Math.min(CFG.KISS_STEP, left, CFG.KISS_RANGE - k.travel);
       k.x += k.dx * s; k.y += k.dy * s; k.travel += s; left -= s;
-      if (seeSolidAt(k.x, k.y)) { k.done = true; logEvent("kiss", { who: k.owner, result: "miss" }); emit("burst", { kind: "star", x: k.x - k.dx * CFG.KISS_STEP, y: k.y - k.dy * CFG.KISS_STEP, n: 8, color: "#ff9ecb" }); }   // стена, дерево, камень, край карты
+      if (seeSolidAt(k.x, k.y)) kissMiss(k, k.x - k.dx * CFG.KISS_STEP, k.y - k.dy * CFG.KISS_STEP, 8, "#ff9ecb");   // стена, дерево, камень, край карты
       else if (dist(k, G.big) < G.big.r + CFG.KISS_HIT_PAD && los(k.x, k.y, G.big.x, G.big.y, seeSolidAt)) { k.done = true; kissHit(k); }   // сквозь стену не попадает
-      else if (k.travel >= CFG.KISS_RANGE) { k.done = true; logEvent("kiss", { who: k.owner, result: "miss" }); emit("burst", { kind: "star", x: k.x, y: k.y, n: 5, color: "#ffd1e3" }); }
+      else if (k.travel >= CFG.KISS_RANGE) kissMiss(k, k.x, k.y, 5, "#ffd1e3");
     }
   }
   G.kisses = G.kisses.filter(k => !k.done);
