@@ -18,7 +18,7 @@ import { applyTutorialMap, practiceOf, stockOf, tutorialSetup, updateTutorial } 
 import { updateRain } from "./rain.js";
 import { initSecrets, updateSecrets } from "./secrets.js";
 import { placeSnake, updateSnake } from "./snake.js";
-import { checkContacts, finishWin, lossOn, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateLoseBeat, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
+import { checkContacts, finishWin, gameOver, lossOn, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateLoseBeat, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
 import { calmTrick, initTrick, stepTrick } from "./tricks/index.js";
 import { updateShots } from "./worlditems.js";
 import { canAct } from "./world.js";
@@ -324,6 +324,6 @@ export function update(dt) {
 // stepFn — один шаг (по умолчанию update; клиент даёт свой stepGame: ввод, эффекты и их таймеры — как в игре)
 export function simRun(seconds, dt = CFG.STEP, stepFn = update) {
   const n = Math.round(seconds / dt);
-  for (let i = 0; G.phase !== "won" && G.phase !== "lost" && (i < n || G.pendingWin > 0 || G.phase === "rain" || G.phase === "loseBeat"); i++) stepFn(dt);   // SPEC-022: начатая победа (обнимашка, дорога домой) доигрывается; SPEC-051: и монетный дождь
-  return { ended: G.phase === "won" || G.phase === "lost", win: G.phase === "won" && !G.tutorialGame, lost: G.phase === "lost", time: G.stats.time };   // SPEC-110: a lost game ends too   // SPEC-029: a practice game ends without a win screen
+  for (let i = 0; !gameOver() && (i < n || G.pendingWin > 0 || G.phase === "rain" || G.phase === "loseBeat"); i++) stepFn(dt);   // SPEC-022: начатая победа (обнимашка, дорога домой) доигрывается; SPEC-051: и монетный дождь
+  return { ended: gameOver(), win: G.phase === "won" && !G.tutorialGame, lost: G.phase === "lost", time: G.stats.time };   // SPEC-110: a lost game ends too   // SPEC-029: a practice game ends without a win screen
 }

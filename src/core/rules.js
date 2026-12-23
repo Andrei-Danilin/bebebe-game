@@ -425,6 +425,8 @@ export function updateLoseBeat(dt) {
   G.phase = "lost";
   logEvent("lose", {}); logEcon("result", levelResult(false));
 }
+// the level has ended: won, or lost (the Room closes, the sim stops)
+export const gameOver = (g = G) => g.phase === "won" || g.phase === "lost";
 // the loss is on: the beat or the lost game (nothing moves, nothing is pressed)
 export const lossOn = () => G.phase === "loseBeat" || G.phase === "lost";
 // SPEC-067: the win is decided (the last hug's end, Dad's kind walk, the coin rain's wait): nothing that happens to a kid is timed any more

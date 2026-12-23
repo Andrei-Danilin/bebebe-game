@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, encodeSnapshot, r1, computeReward, createGame, freshProgress, gameOver, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -194,7 +194,7 @@ export function feedInput(game, i, q, adapt = CFG.ONLINE.QUEUE_ADAPT > 0) {
 }
 
 export const stepGame = (game, dt = CFG.STEP) => step(game, dt);
-export const isOver = game => game.phase === "won" || game.phase === "lost";   // SPEC-110: a lost level (the team's 3rd rest) ends the room's game too
+export const isOver = game => gameOver(game);   // SPEC-110: a lost level (the team's 3rd rest) ends the room's game too
 
 // ---------- snapshots ----------
 // the encoders are core/snapshot.js (the client decodes with the same file); the Room adds the events and each client's ackSeq
