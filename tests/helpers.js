@@ -177,7 +177,7 @@ async function holdMapArt(page, prepare = async () => {}) {
   await page.waitForFunction(() => window.__bb.artInfo.holding === true, null, { polling: 20, timeout: 15000 });
   return async () => { release(); await page.evaluate(w => { window.__bb.CFG.ART_WAIT = w; }, wait); };
 }
-// the win screen takes no key for CFG.WIN_KEY_GUARD_MS after it opens: wait until its keys work
+// the end screens take no key, tap or pad button for CFG.WIN_KEY_GUARD_MS after they open: wait until they work
 const waitWinKeys = page => page.waitForFunction(() => performance.now() - window.__bb.modeAt > window.__bb.CFG.WIN_KEY_GUARD_MS + 50);
 
 // Waits for two animation frames and one draw of the 2D layer, so it has redrawn after a state change.

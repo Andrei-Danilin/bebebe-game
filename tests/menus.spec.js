@@ -457,7 +457,7 @@ test("SPEC-026: the Progress page fits one screen (phone 667×375), every langua
 test("win and pause lead to the map, the shop and home", async ({ page }) => {
   // the screen's own buttons (the desktop HUD's pause and full-screen buttons are drawn under the end screens too)
   const end = async (setup) => {
-    await page.evaluate(setup); await frames(page);
+    await page.evaluate(setup); await frames(page); await waitWinKeys(page);   // (an end screen takes no tap or key at first)
     return page.evaluate(() => { const r = window.__bb.buttonRects.filter(q => q.text !== "II" && q.id !== "toggleFullscreen"); return { mode: window.__bb.mode, names: r.map(q => q.id), texts: r.map(q => q.text) }; });
   };
   // win in the middle of a world: Next level · Map · Shop

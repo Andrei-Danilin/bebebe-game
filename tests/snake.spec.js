@@ -54,6 +54,20 @@ test("Next into level 5 shows the level's card with the snake's card over it; Ba
   expect(errors).toEqual([]);
 });
 
+test("Next into the first level 5, then Back from the snake's card: the new level's unlock sound plays on the map", async ({ page }) => {
+  const errors = await openGame(page, { tips: true });
+  await page.mouse.click(5, 5);   // the first gesture: the sounds are unlocked
+  await page.waitForFunction(() => window.__bb.audioContext()?.state === "running");
+  await page.evaluate(() => { const b = window.__bb; b.progress.worlds.park.unlocked = 4; b.world = "park"; b.level = 4; b.startGame(1); b.giveReward(true); b.mode = "win"; });
+  await page.evaluate(() => { window.__bb.nextLevel(); });
+  const played = () => page.evaluate(() => window.__bb.audio.log.filter(e => e.name === "unlock").length);
+  const before = await played();
+  await page.evaluate(() => window.__bb.goBack());
+  expect(await state(page)).toEqual({ tip: null, mode: "map", seen: false });
+  expect(await played()).toBe(before + 1);
+  expect(errors).toEqual([]);
+});
+
 test("keyboard: Enter is OK and starts the level; Escape closes the card like the trick card does (the map) and it stays due", async ({ page }) => {
   const errors = await openGame(page, { tips: true });
   await page.evaluate(openAll);

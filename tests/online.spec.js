@@ -7,7 +7,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, padPress, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, waitWinKeys, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
+const { openGame, frames, padPress, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, waitWinKeys, systemBack, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
 const { MOCK, setUrl, mockServer, human, BOT, waitView, drawnOnline, buttonDrawn, tap } = require("./online-mock");
 
 // the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
@@ -1619,6 +1619,7 @@ async function friendOnWin(page, { lang = "en", query = "", seconds = null } = {
   ctl.result();
   await page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
   await page.waitForFunction(() => window.__bb.online.state.phase === "lobby", null, { timeout: 30000 });
+  await waitWinKeys(page);   // (the win screen takes no tap, key or pad button at first)
   await frames(page);
   return ctl;
 }
@@ -1673,7 +1674,7 @@ test.describe("a friend on the win screen when the host starts the next level", 
       ctl.next();
       await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
       await frames(page);
-      if (press.key) { await waitWinKeys(page); await page.keyboard.press(press.key); }   // (SPEC-107: the win screen takes no key at first)
+      if (press.key) await page.keyboard.press(press.key);
       else {
         const set = k => page.evaluate(n => { window.__pads = [{ index: 0, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === n, value: 0 })) }]; }, k);
         await page.evaluate(() => { Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads }); });
@@ -1963,6 +1964,125 @@ test.describe("results that arrive with no level on screen, 667×375", () => {
   });
 });
 
+test.describe("the hero's own colour online, 667×375", () => {
+  test.use(PHONE_CTX);
+  // one player on this device: whatever his slot, his name tag, rest timer and ground ring have player 1's colour
+  for (const slot of [2, 3]) {
+    test(`the hero in slot ${slot} has player 1's colour: the name tag, the rest timer, the ring`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await setUrl(page, MOCK);
+      const errors = await openGame(page, { query: "?phone=1", quality: "low" });
+      const mock = await mockServer(page, { slots: [human(0, 0), human(1, 1), human(2, 2), human(3, 3), BOT], slot, onHello: ws => { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot })); ws.send(JSON.stringify({ ...mock.state(), phase: "play", round: 1 })); } });
+      await tap(page, "home:online");
+      await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+      await inLevel(page);
+      const inks = () => page.evaluate(async i => {
+        const seen = {}, real = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...rest) { seen[t] = String(this.fillStyle); return real.call(this, t, ...rest); };
+        window.__bb.dropTextPictures();
+        window.__bb.drawNow();
+        CanvasRenderingContext2D.prototype.fillText = real;
+        return { seen, name: window.__bb.littles[i].onlineName, ring: "#" + window.__bb.model(i).ring.material.color.getHexString() };
+      }, slot);
+      await frames(page);
+      const up = await inks();
+      expect(up.ring).toBe("#3b82f6");
+      expect(up.seen[up.name], "the name tag").toBe("#3b82f6");
+      let tick = 1;
+      const rest = () => mock.ws.send(JSON.stringify(snapshotOf(tick++, [0, 1, 2, 3, 4].map(i => snapLittle(i, i === slot ? { st: "rest", rs: 30 } : {})))));
+      await expect.poll(async () => { rest(); return page.evaluate(i => window.__bb.littles[i].state, slot); }, { timeout: 30000 }).toBe("rest");
+      const down = await inks(), timer = Object.keys(down.seen).find(t => /^0:\d\d$/.test(t));
+      expect(down.seen[timer], "the rest timer").toBe("#3b82f6");
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe("the code entry of a room, 667×375", () => {
+  test.use(PHONE_CTX);
+  const typed = async (page, code) => {
+    await setUrl(page, MOCK);
+    const mock = await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "K7QX2", slot: 1, owner: 0 });
+    const errors = await openGame(page, { query: "?phone=1" });
+    await tap(page, "home:online");
+    await frames(page);
+    await tap(page, "online:join");
+    await page.waitForSelector("input.name-input");
+    await page.keyboard.type(code);
+    await frames(page);
+    return { mock, errors };
+  };
+  const press = async (page, at) => { await page.mouse.click(at.x, at.y); await frames(page); };
+  const centreOf = (page, id) => page.evaluate(k => {
+    const b = window.__bb, q = b.buttonRects.find(r => r.id === k), c = document.getElementById("game").getBoundingClientRect(), s = c.width / b.uiSize.w;
+    return { x: c.left + (q.x + q.w / 2) * s, y: c.top + (q.y + q.h / 2) * s };
+  }, id);
+  const state = (page, mock) => page.evaluate(() => [window.__bb.mode, window.__bb.online.view]).then(async v => ({ at: v, fields: await page.locator("input.name-input").count(), hellos: mock.hellos.length }));
+
+  for (const code of ["K7", "K7QXZ"]) {
+    test(`a system Back with "${code}" typed closes the field and joins nothing`, async ({ page }) => {
+      const { mock, errors } = await typed(page, code);
+      await systemBack(page);
+      expect(await state(page, mock)).toEqual({ at: ["online", "entry"], fields: 0, hellos: 0 });
+      expect(errors).toEqual([]);
+    });
+  }
+  test("a tap on Back with a full code typed goes back and joins nothing", async ({ page }) => {
+    const { mock, errors } = await typed(page, "K7QXZ");
+    await press(page, await centreOf(page, "online:back"));
+    expect(await state(page, mock)).toEqual({ at: ["online", "entry"], fields: 0, hellos: 0 });
+    expect(errors).toEqual([]);
+  });
+  test("a tap beside every button with a full code typed still joins", async ({ page }) => {
+    const { mock } = await typed(page, "K7QXZ");
+    await press(page, { x: 4, y: 370 });
+    await waitView(page, "lobby");
+    expect(mock.hellos.length).toBe(1);
+  });
+});
+
+test.describe("an online result, 667×375", () => {
+  test.use(PHONE_CTX);
+  const acks = mock => mock.sent.filter(m => m.type === "resultAck").length;
+  const paid = page => page.evaluate(() => window.__bb.ledger().map(e => [e.reason, e.amount]));
+
+  test("it is acknowledged only once applied; one applied before is acknowledged again and not paid twice", async ({ page }) => {
+    test.setTimeout(120_000);
+    await setUrl(page, MOCK);
+    const errors = await openGame(page, { query: "?phone=1", quality: "low" });
+    const mock = await mockServer(page, { slots: [human(0, 0), human(1, 1), BOT, BOT, BOT], slot: 1, onHello: ws => ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 })) });
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await expect.poll(() => mock.hellos.length).toBe(1);
+    // before the room's state the client is in no room: the result cannot be applied, so it is not acknowledged (the Room keeps it)
+    mock.ws.send(JSON.stringify(friendResult()));
+    await page.waitForFunction(() => window.__bb.online.result !== null);
+    mock.ws.send(JSON.stringify(mock.state()));
+    await waitView(page, "lobby");
+    expect([acks(mock), await paid(page)], "not applied, not acknowledged").toEqual([0, []]);
+    mock.ws.send(JSON.stringify(friendResult()));
+    await expect.poll(() => acks(mock)).toBe(1);
+    expect(await paid(page)).toEqual([["onlineShare", 10], ["hugs", 1]]);
+    mock.ws.send(JSON.stringify(friendResult()));
+    await expect.poll(() => acks(mock)).toBe(2);
+    expect(await paid(page), "paid once").toEqual([["onlineShare", 10], ["hugs", 1]]);
+    expect(errors).toEqual([]);
+  });
+
+  test("a lost result without a reward shows the lose screen with \"No coins this time\"", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = [];
+    page.on("pageerror", e => errors.push(String(e)));
+    const mock = await levelOn(page);
+    const { reward, ...bare } = lostResult(false);
+    mock.ws.send(JSON.stringify(bare));
+    mock.ws.send(JSON.stringify(roomState("lobby", 1)));
+    await page.waitForFunction(() => window.__bb.mode === "lose" && window.__bb.hudRects.some(r => r.id === "lose:nocoins"), null, { timeout: 30000 });
+    expect(await page.evaluate(() => window.__bb.errorLog.length)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+});
+
 // ---------- SPEC-068: online play cannot be broken from the kid's side ----------
 // A mock room (mockServer) with this device in it (slot 0, the owner): `onHello(ws, n)` says what the Room tells at the n-th hello after the welcome; `mock.mute = true` makes it ignore pings. `live: true` keeps
 // the client's silence limits (setUrl lifts them otherwise: the mock sends no snapshots)
@@ -2020,7 +2140,7 @@ test.describe("SPEC-068: an online level can only do the online things, 667×375
       const mock = await joinMock(page, ws => ws.send(JSON.stringify(roomState(afterRound ? "play" : "lobby", 1))));
       await stubPads(page);
       const send = m => mock.ws.send(JSON.stringify(m));
-      const win = () => page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
+      const win = async () => { await page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 }); await waitWinKeys(page); };
       const back = what => page.waitForFunction(() => window.__bb.mode === "online", null, { timeout: 30000 }).catch(async () => {
         throw new Error(`${what} did not leave the win screen: ` + JSON.stringify(await page.evaluate(() => ({ mode: window.__bb.mode, phase: window.__bb.online.state?.phase, play: window.__bb.online.play.active, errors: window.__bb.errorLog })))); });
       if (afterRound) {
@@ -2822,6 +2942,48 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
   let server;
   test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1", TEST_ROOMS_OPEN: "1000" } }); });   // (TEST_ROOMS_OPEN: every test makes its room from this one address; the cap of rooms in play is tested in tests/online/abuse.test.mjs)   // (TEST_CATCHUP: software-GL browsers starve the Room for a moment now and then; the Room plays every step it owes, as a real one that is never starved does)
   test.afterAll(async () => { if (server) await server.stop(); });
+
+  test("a kid alone in a level loses his socket and comes back: the same level goes on, his hero and hearts where they were", async ({ browser }) => {
+    test.setTimeout(240_000);
+    const context = await browser.newContext({ viewport: { width: 480, height: 320 } }), page = await context.newPage();
+    let wire = null;
+    try {
+      await setUrl(page, server.ws);
+      await page.routeWebSocket(/\/ws\?room=/, ws => { wire = { page: ws, room: ws.connectToServer() }; });
+      const errors = await openGame(page, { quality: "low" });
+      await tap(page, "home:online");
+      await frames(page);
+      await click(page, "online:create");
+      await waitView(page, "lobby");
+      await startFromLobby(page);
+      await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+      const hero = () => page.evaluate(() => { const b = window.__bb, o = b.online, l = b.littles[o.slot]; return { x: l.x, y: l.y, state: l.state, round: o.state.round, phase: o.state.phase, hp: b.big.hp, snaps: o.snapshots }; });
+      wire.room.send(JSON.stringify({ type: "_calm" }));   // (no bot takes a heart and Dad pushes nobody while the test looks)
+      await page.waitForTimeout(500);
+      const spawn = await hero();
+      // he walks a while, so there are inputs of his own behind him, and stands
+      await page.keyboard.down("KeyD"); await page.waitForTimeout(700); await page.keyboard.up("KeyD");
+      await page.waitForTimeout(1500);
+      const before = await hero();
+      expect(Math.abs(before.x - spawn.x), "he has walked").toBeGreaterThan(20);
+      // every frame from now on: how far the hero is from where he stood
+      await page.evaluate(at => {
+        window.__far = 0;
+        const look = () => { const b = window.__bb, l = b.littles[b.online.slot]; if (l && b.online.play.active) window.__far = Math.max(window.__far, Math.hypot(l.x - at.x, l.y - at.y)); requestAnimationFrame(look); };
+        look();
+      }, before);
+      const first = wire;
+      await first.room.close(); await first.page.close({ code: 4000, reason: "gone" });
+      await page.waitForFunction(n => window.__bb.online.status === "open" && window.__bb.online.snapshots > n + 20, before.snaps, { timeout: 60000 });
+      expect(wire, "a new socket").not.toBe(first);
+      const after = await hero();
+      expect([after.round, after.phase, after.state, after.hp], "the same level").toEqual([before.round, "play", before.state, before.hp]);
+      expect(Math.hypot(after.x - before.x, after.y - before.y), "where he was").toBeLessThan(12);
+      expect(await page.evaluate(() => window.__far), "and no jump on the way").toBeLessThan(24);
+      // (the route's own forwarding of a message the page sends between the two closes makes the browser log this one line)
+      expect(errors.filter(e => !e.includes("WebSocket is already in CLOSING or CLOSED state"))).toEqual([]);
+    } finally { await context.close(); }
+  });
 
   test("create → lobby with a real code → a friend in another browser joins by typing it, in his own language; the owner's controls are the owner's; Remove; the link", async ({ browser }) => {
     test.setTimeout(420_000);

@@ -12,7 +12,7 @@ import { activeSticks, stickR } from "../devices.js";
 import { foundFlight } from "../finds.js";
 import { KID_HEAD_R, LOOK } from "../look.js";
 import { nameFor, nameOf } from "../names.js";
-import { P_COLORS } from "../outfits.js";
+import { heroColor, P_COLORS } from "../outfits.js";
 import { ctx, OUT, PHONE, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { toScreen, toScreenTo } from "../three/camera.js";
@@ -268,7 +268,7 @@ export function drawMarkers(t) {
       if (l.state === "rest") {
         const z = (t * 1.2 + l.id * 0.3) % 1;
         ctx.save(); ctx.globalAlpha = 1 - z; label("z", hd.x + 10 + z * 14, hd.y - 6 - z * 22, fz(12, "hint") + z * 8, "#e0e7ff"); ctx.restore();
-        label(fmtTime(Math.max(0, l.restTimer)), hd.x, hd.y + 6, fz(isPlayer ? 14 : 11, "hint"), isPlayer ? P_COLORS[l.id] : "#e5e7eb");
+        label(fmtTime(Math.max(0, l.restTimer)), hd.x, hd.y + 6, fz(isPlayer ? 14 : 11, "hint"), isPlayer ? heroColor(l.id) : "#e5e7eb");
       } else nameLabel(name, hd.x, hd.y - 6, fz(isPlayer ? 13 : 10, "hint"), "#e5e7eb", "hint", "🏠 ");
       continue;
     }
@@ -276,7 +276,7 @@ export function drawMarkers(t) {
       const tag = playerNameTag(l), hd = tag.hd;
       ctx.save(); if (inBush(l)) ctx.globalAlpha = 0.4;     // в кустах имя бледное
       if (isPlayer) {
-        nameLabel(name, tag.x, tag.y, tag.size, P_COLORS[l.id], "main");
+        nameLabel(name, tag.x, tag.y, tag.size, heroColor(l.id), "main");
         if (PHONE) noteText("main", tag.size);
         ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(hd.x - 5, hd.y - 1); ctx.lineTo(hd.x + 5, hd.y - 1); ctx.lineTo(hd.x, hd.y + 5); ctx.fill();
       } else nameLabel(name, hd.x, hd.y - 4, fz(11, "hint"), "#ffffff", "hint");

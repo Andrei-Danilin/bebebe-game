@@ -1148,3 +1148,10 @@ test("Home or Map from a practice game forgets the tutorial: no steps, no practi
     expect(await page.evaluate(() => window.__bb.game.tutorialGame), `${leave}: the next level is an ordinary one`).toBe(0);
   }
 });
+
+test("leaving a practice through the Oops card keeps the world the kid was in", async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const b = window.__bb; b.progress.worlds.park.won[20] = true; b.world = "field"; b.level = 3; b.mode = "story"; b.openTutorial("story", "game1"); b.openTutorial("story", b.TUTORIAL_STEPS[0]); b.reportError(new Error("test: a broken page")); });
+  await page.click("#oops button:has-text('Home')");
+  expect(await page.evaluate(() => [window.__bb.mode, window.__bb.world, window.__bb.level, window.__bb.tutorial])).toEqual(["home", "field", 3, null]);
+});

@@ -171,32 +171,35 @@ const showResult = m => {
   ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to map"
   ui.onlineDone ||= backToRoom;               // SPEC-068: a result with no level on this screen has its way back too
   ui.onlineNote = openedNote(m);
-  setLastReward({ ...m.reward, slot: m.slot });   // SPEC-109: the win screen's contest block puts this kid's row first
+  setLastReward(m.reward && { ...m.reward, slot: m.slot });   // SPEC-109: the win screen's contest block puts this kid's row first
   ui.onlineResult = true;
   setMode(m.win ? "win" : "lose");   // SPEC-110: a lost level (the team's 3rd rest) has the lose screen, paid as leaving early
 };
+// the coins and the world change into the save; a result counts as applied only after that
+function pay(m, key) {
+  const done = applyOnlineResult(m);
+  if (done) applied.add(key);
+  return done;
+}
 // every result of the Room comes here (hooks.result stays installed). A level of this kid is on screen: today's way — its win screen, the lobby follows. Otherwise (the kid sits on an older win
 // screen, or the result was kept for him while he was away: `late`) the coins and the world change are applied at ONCE, never waiting for a level; then: the Room is running a level → a toast with
 // the coins (the next frame starts that level; his result screen would keep him out of it); the Room is in the lobby, or he is on a win screen → this result is the screen
 function onResult(m) {
-  if (!play.active && !(net.state && net.slot >= 0)) return;   // not in a room
+  if (!play.active && !(net.state && net.slot >= 0)) return false;   // not in a room
   const key = net.code + "#" + m.id;
-  if (m.id !== undefined && applied.has(key)) return;
-  applied.add(key);
+  if (m.id !== undefined && applied.has(key)) return true;
+  const done = pay(m, key);
   if (play.active && !m.late) {
     stopPlay();
     net.awaitLobby = net.state?.round ?? 0;
-    applyOnlineResult(m);
     showResult(m);
-    return;
-  }
-  applyOnlineResult(m);
-  if (net.state && net.state.phase === "play" && !onEndScreen()) {
+  } else if (net.state && net.state.phase === "play" && !onEndScreen()) {
     if (m.coins.total > 0) ui.online.toast = { text: L().lateCoins(m.coins.total), t: ui.T };
-    return;
+  } else {
+    if (play.active) stopPlay();
+    showResult(m);
   }
-  if (play.active) stopPlay();
-  showResult(m);
+  return done;
 }
 
 // ---------- the state of the view game from a snapshot ----------

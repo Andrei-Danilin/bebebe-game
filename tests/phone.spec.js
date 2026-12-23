@@ -2,7 +2,7 @@
 // Phone tests run at 844×390 with touch + isMobile and ?phone=1; the desktop test checks that nothing changed.
 const base = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
 const { expect } = base;
-const { textFloor, LANGS, openGame, step, frames, sharedPage, resetGame } = require("./helpers");
+const { textFloor, LANGS, openGame, step, frames, sharedPage, resetGame, reloadGame } = require("./helpers");
 
 // SPEC-018: the ?phone=1 tests share one game page per screen setup (fixture `phonePage`: viewport, touch, mobile)
 // instead of a fresh page each. Before every test the page gets its viewport back, a name input left open is closed
@@ -780,6 +780,31 @@ test.describe("phone mini-map", () => {
     const b = window.__bb, p0 = b.minimap.paints;
     for (let i = 0; i < 120 && b.minimap.paints === p0; i++) await new Promise(r => requestAnimationFrame(r));
     return b.minimap;
+  });
+  test("the mini-map is drawn when its picture is 300×150, the size a new canvas has", async ({ browser }) => {
+    const context = await browser.newContext(PHONE_CTX), page = await context.newPage();
+    try {
+      // every new canvas already has the size of this mini-map's picture
+      await page.addInitScript(() => {
+        const real = document.createElement.bind(document);
+        document.createElement = (tag, o) => { const el = real(tag, o); if (window.__mmSize && tag === "canvas") [el.width, el.height] = window.__mmSize; return el; };
+      });
+      const errors = await openGame(page, { query: "?phone=1" });
+      // (the picture is the mini-map's rect plus its 3 px margin, in the canvas's pixels)
+      const size = () => page.evaluate(() => {
+        const b = window.__bb, m = b.minimap, view = document.getElementById("game").width / b.uiSize.w;
+        return m && [Math.ceil((m.w + 6) * view), Math.ceil((m.h + 6) * view)];
+      });
+      await page.evaluate(() => window.__bb.startGame(1));
+      await page.waitForFunction(() => window.__bb.minimap);
+      const want = await size();
+      await reloadGame(page);
+      await page.evaluate(w => { window.__mmSize = w; window.__bb.startGame(1); }, want);
+      await page.waitForFunction(() => window.__bb.minimap, null, { timeout: 20000 });
+      expect(await size()).toEqual(want);
+      expect(await page.evaluate(() => window.__bb.errorLog.length)).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await context.close(); }
   });
   test("mini-map shows the level and everyone on it", async ({ phonePage: page }) => {
     const errors = await phonePlay(page);

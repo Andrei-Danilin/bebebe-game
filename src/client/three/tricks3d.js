@@ -13,7 +13,7 @@ import { part, toon } from "./materials.js";
 
 /** the sprays of the built map: { g (group), disc (wet ground), pts (the drops), p (the piece) } — rebuilt with the map */
 export const sprays = [];
-/** the ice-cream trucks (one): { g (group), rot (the angle it is drawn at) } */
+/** the ice-cream trucks (one): { g (group), rot (the angle it is drawn at), t (the frame time of that angle) } */
 export const trucks = [];
 /** the waves: { g (group at the strip's edge line), water, foam, p (the piece) } — one per shore strip, the water scaled by the wave's k */
 export const waveMeshes = [];
@@ -100,7 +100,7 @@ export function buildTrick3D() {
     const g = makeTruck(L.truck), st = T.st;
     g.position.set(st.x / CELL, 0, st.y / CELL); g.rotation.y = -st.dir;
     mapGroup.add(g); skip.push(g);
-    trucks.push({ g, rot: -st.dir });
+    trucks.push({ g, rot: -st.dir, t: 0 });
   }
   return skip;
 }
@@ -108,7 +108,7 @@ export function buildTrick3D() {
 export function trickMeshes() {
   let puddles = 0, rings = 0;
   if (mapGroup) mapGroup.traverse(o => { if (o.userData.piece === "puddle") puddles++; else if (o.userData.piece === "sprayRing") rings++; });
-  return { puddles, rings, waves: waveMeshes.map(w => ({ i: w.i, on: w.g.visible, k: +w.water.scale.z.toFixed(3), batched: [w.g, w.water, w.foam].some(o => o.layers.mask !== 1) })), prints: prints3d.im ? { shown: prints3d.im.count, room: prints3d.im.instanceMatrix.count, batched: prints3d.im.layers.mask !== 1 } : null, trucks: trucks.map(t => ({ x: t.g.position.x * CELL, y: t.g.position.z * CELL, batched: t.g.layers.mask !== 1 || t.g.children.some(c => c.layers.mask !== 1) })), sprays: sprays.map(s => ({ i: s.i, on: s.g.visible, wet: s.disc.visible, batched: [s.g, s.disc, s.pts].some(o => o.layers.mask !== 1) })) };
+  return { puddles, rings, waves: waveMeshes.map(w => ({ i: w.i, on: w.g.visible, k: +w.water.scale.z.toFixed(3), batched: [w.g, w.water, w.foam].some(o => o.layers.mask !== 1) })), prints: prints3d.im ? { shown: prints3d.im.count, room: prints3d.im.instanceMatrix.count, batched: prints3d.im.layers.mask !== 1 } : null, trucks: trucks.map(t => ({ x: t.g.position.x * CELL, y: t.g.position.z * CELL, rot: t.g.rotation.y, batched: t.g.layers.mask !== 1 || t.g.children.some(c => c.layers.mask !== 1) })), sprays: sprays.map(s => ({ i: s.i, on: s.g.visible, wet: s.disc.visible, batched: [s.g, s.disc, s.pts].some(o => o.layers.mask !== 1) })) };
 }
 // the prints: every print of the game's trail (oldest first) is an instance; it shrinks a little and fades toward the snow as it ages, and goes
 function syncPrints(T, L) {
@@ -131,7 +131,8 @@ export function syncTrick3D(t) {
   if (!T) return;                                                        // (the map in 3D may be one game behind the game: each piece reads only its own trick)
   if (T.name === "truck") for (const k of trucks) {                                              // the truck: where the core has it, turning smoothly, bouncing while it drives
     const st = T.st, want = -st.dir;
-    k.rot += normAng(want - k.rot) * L.truck.turn;
+    k.rot += normAng(want - k.rot) * (1 - Math.exp(-L.truck.turn * Math.max(0, t - k.t)));
+    k.t = t;
     k.g.position.set(st.x / CELL, st.stopped ? 0 : Math.abs(Math.sin(t * L.truck.bobSpeed)) * L.truck.bob, st.y / CELL);
     k.g.rotation.y = k.rot;
   }

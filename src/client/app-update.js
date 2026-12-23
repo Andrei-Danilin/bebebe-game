@@ -76,8 +76,8 @@ export const capgoAdapter = (raw, builtin = null) => ({
 const quietly = promise => Promise.resolve(promise).catch(() => { /* a plugin or Play that says no: the next check is the next time */ });
 
 /** Google Play's in-app update: what Play offers (asked with the manifest), and what to do at a safe moment. `settle()` = the saves are written */
-function createPlayUpdates({ adapter, cfg, settle, network }) {
-  let offer = null, asked = false, downloaded = false;
+function createPlayUpdates({ adapter, cfg, settle, network, now }) {
+  let offer = null, asked = false, downloaded = false, retryAt = 0;
   return {
     listen: () => adapter.store.onDownloaded(() => { downloaded = true; }),
     async ask() {
@@ -90,8 +90,9 @@ function createPlayUpdates({ adapter, cfg, settle, network }) {
     /** at a safe moment: the job that installs a finished flexible update, or the one that starts what Play offers (once a run, only when the bundle is fine = ready; a flexible one only on a network that may download, SPEC-082); a job returns true when the app is going away */
     next(ready) {
       if (downloaded) {
+        if (now() < retryAt) return null;
         return async () => {
-          if (!(await settle())) return false;   // the saves did not flush: not now (the next safe moment asks again), like switchTo
+          if (!(await settle())) { retryAt = now() + cfg.FLUSH_RETRY * 1000; return false; }   // the saves did not flush: a later safe moment asks again
           try { await adapter.store.complete(); } catch (e) { downloaded = false; throw e; }
           return true;
         };
@@ -196,7 +197,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
   const flushed = async () => (await within(Promise.resolve().then(settled).then(ok => ok !== false, () => false), cfg.FLUSH_WAIT)) === true;   // true: the saves are written (false: too slow, or a write failed)
   const reader = createManifestReader({ adapter, versionCode, get, issued, cfg });
   const bundles = createBundles({ adapter, cfg, settle: flushed });
-  const play = createPlayUpdates({ adapter, cfg, settle: flushed, network });
+  const play = createPlayUpdates({ adapter, cfg, settle: flushed, network, now });
 
   async function run() {   // → true when a newer bundle waits for Wi-Fi (the manifest was read, nothing was downloaded)
     const { m, verdict, listed } = await reader.latest();

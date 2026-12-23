@@ -42,7 +42,7 @@ export const net = {
 // SPEC-052: the slots this owner pressed Remove on (lobby.js): their `leave` sound is not played; cleared when a room ends (fresh)
 export const removedByMe = /** @type {Set<number>} */ (new Set());
 export const applied = /** @type {Set<string>} */ (new Set());
-export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
+export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => boolean)} */ (null),
   notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
   econ: /** @type {null | ((m: any) => void)} */ (null),   // online/play.js (SPEC-113): the Room's economy events (star coins, spent kisses and kits) of this kid
   found: /** @type {null | ((m: { id: string, slot: number }) => void)} */ (null),   // online/play.js (SPEC-076): a kid took the level's sticker (this one: into the save; a friend: a line)
@@ -216,9 +216,9 @@ function takeResult(raw) {
   const problems = [], m = decodeResult(raw, problems);
   for (const what of problems) ports.logError(new Error("online result: " + what));
   if (!m) return;
-  if (m.id) send({ type: "resultAck", id: m.id });   // SPEC-113: the Room keeps a result until it is acknowledged (and sends it again at a rejoin); one applied before is acknowledged again, never applied twice (play.js onResult)
   net.result = m;
-  if (hooks.result) hooks.result(m);
+  // acknowledged only once applied (one applied before is acknowledged again, never applied twice: play.js onResult); the Room keeps what is not and sends it again
+  if (hooks.result?.(m) && m.id) send({ type: "resultAck", id: m.id });
   if (net.state && net.state.owner === net.slot) send(progressMsg());
 }
 function onMessage(m) {

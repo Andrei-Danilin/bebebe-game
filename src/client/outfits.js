@@ -12,6 +12,7 @@ import { G } from "../core/active.js";
 import { ports } from "./ports.js";
 
 export const P_COLORS = ["#3b82f6", "#22c55e"];        // цвет меток игрока 1 и 2
+export const heroColor = id => P_COLORS[G.net.startsWith("online") ? 0 : id];   // online this device has one player, whatever his slot: player 1's colour
 export function makeLook(o) {
   const h = HAIRS[o.hair], hat = HATS[o.hat], j = JACKETS[o.jacket], pn = PANTS[o.pants];
   return { skin: h.skin, hair: h.hair, style: h.style, acc: hat.id, shirt: j.color, pattern: j.pattern, trim: j.trim, pants: pn.color, shorts: pn.shorts,

@@ -5,7 +5,7 @@
 // - AC 7e: gamepads by Gamepad.index, players in the order the pads first connected; a pad lost during play pauses; the first
 //   poll after a (re)connect fires no button edges; pads without the standard mapping are not used for buttons.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, step, setupHug, stubPads, waitWinKeys } = require("./helpers");
+const { openGame, frames, step, setupHug, stubPads, padPress, waitWinKeys } = require("./helpers");
 
 // CSS point of the centre of button `id` of this frame
 const centre = (page, id) => page.evaluate(k => {
@@ -27,6 +27,7 @@ test("two taps in one frame on Next play the next level once", { tag: "@fast" },
   await frames(page);
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.level, window.__bb.progress.worlds.park.unlocked])).toEqual(["win", 1, 2]);
   const next = await page.evaluate(() => window.__bb.buttonRects.find(r => r.id === "nextLevel").id);
+  await waitWinKeys(page);
   await doubleTap(page, await centre(page, next));
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.level])).toEqual(["play", 2]);
 });
@@ -200,7 +201,8 @@ test("a button held while a pad reconnects on the win screen does not press Next
   await page.evaluate(() => { window.__pads = [window.__pad(0, [], "standard"), window.__pad(1, [0], "")]; });
   await frames(page);
   expect(await page.evaluate(() => window.__bb.mode)).toBe("win");
-  // the standard one: A = Next
+  // the standard one: A = Next (once the win screen takes buttons)
+  await waitWinKeys(page);
   await page.evaluate(() => { window.__pads = [window.__pad(0, [0], "standard"), window.__pad(1, [], "")]; });
   await frames(page);
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.level])).toEqual(["play", 2]);
@@ -248,7 +250,7 @@ for (const [name, ctxOpts, query] of FS_SETUPS) {
 }
 
 // SPEC-107 (B3): Space, Enter and Q are kiss and kit keys in play and the win screen's Next / Map keys
-test("the win screen takes no Space, Enter or Q for the first LOOK.WIN_KEY_GUARD_MS; a tap works at once", async ({ page }) => {
+test("the win screen takes no Space, Enter or Q for the first LOOK.WIN_KEY_GUARD_MS", async ({ page }) => {
   await openGame(page, { sim: true });
   const mode = () => page.evaluate(() => window.__bb.mode);
   const toWin = () => page.evaluate(() => { const b = window.__bb; b.progress.worlds.park.unlocked = 5; b.world = "park"; b.level = 2; b.startGame(1); b.mode = "win"; });
@@ -262,10 +264,35 @@ test("the win screen takes no Space, Enter or Q for the first LOOK.WIN_KEY_GUARD
     await page.keyboard.press(k);
     expect([k, await mode() === "win"], "after the guard the key works").toEqual([k, false]);
   }
-  await toWin();
-  await page.evaluate(() => { window.__bb.nextLevel(); });
-  expect(await mode(), "a tap (nextLevel) is not guarded").toBe("play");
 });
+
+// the same guard for a finger or the mouse and for the pad's A / Start / B
+for (const end of ["win", "lose"]) {
+  test(`the ${end} screen takes no tap and no pad button for the first LOOK.WIN_KEY_GUARD_MS`, async ({ page }) => {
+    await openGame(page);
+    await stubPads(page);
+    const mode = () => page.evaluate(() => window.__bb.mode);
+    const guard = v => page.evaluate(ms => { window.__bb.CFG.WIN_KEY_GUARD_MS = ms; }, v);
+    const real = await page.evaluate(() => window.__bb.CFG.WIN_KEY_GUARD_MS), main = end === "win" ? "nextLevel" : "retryLevel";
+    const show = async () => {
+      await page.evaluate(m => { const b = window.__bb; b.progress.worlds.park.unlocked = 5; b.world = "park"; b.level = 2; b.startGame(1); b.giveReward(m === "win"); b.mode = m; }, end);
+      await frames(page);
+    };
+    for (const [input, press] of [
+      ["tap", async () => { const at = await centre(page, main); await page.mouse.click(at.x, at.y); await frames(page); }],
+      ["A", () => padPress(page, 0)], ["Start", () => padPress(page, 9)], ["B", () => padPress(page, 1)],
+    ]) {
+      await guard(60000);
+      await show();
+      await press();
+      expect([input, await mode()], "held from play: the screen stays").toEqual([input, end]);
+      await guard(real);
+      await waitWinKeys(page);
+      await press();
+      expect([input, await mode() === end], "after the guard it works").toEqual([input, false]);
+    }
+  });
+}
 
 // SPEC-107 (B14): an idle pad (asleep, or a spare) going away in a level played on the keyboard or by touch pauses nothing
 test("a pad nobody used in this level pauses nothing when it is lost; a pad that was used does", async ({ page }) => {

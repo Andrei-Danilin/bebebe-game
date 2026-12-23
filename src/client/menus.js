@@ -127,7 +127,7 @@ export function tapWorldTab(w) {
   const o = worldOpenNow(w);
   if (o.open) selectWorld(w); else if (o.reason === "purchase") ports.openFullCard(); else showToast(lockedText(w));
 }
-export const closeCard = () => { ui.warm = null; ui.tip = null; ui.tipPlay = null; setMode("map"); };
+export const closeCard = () => { ui.warm = null; ui.tip = null; ui.tipPlay = null; setMode("map"); showOpenedWorld(); };
 // "Play" on the card: startGame (a scene first when it is due)
 function startCardLevel(players) {
   G.level = ui.cardLevel;

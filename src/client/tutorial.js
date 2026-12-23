@@ -67,7 +67,7 @@ function tutorialEnd() {
   if (!t) return;
   clearTutorial(); ui.storyScene = null; G.rewardDue = false; G.pendingWin = 0;
   if (!progress.seen.tutorial) { progress.seen.tutorial = true; saveProgress(); }
-  G.world = t.keep.world; G.level = t.keep.level; playWorld(t.keep.players);
+  playWorld(t.keep.players);
   if (t.back === "story") backToRules();
   else openMap();
 }
