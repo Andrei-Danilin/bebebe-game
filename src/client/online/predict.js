@@ -12,6 +12,7 @@ import { keepOutOf } from "../../core/rules.js";
 const KEEP_STEPS = 600;   // the steps kept for a replay (10 s at 60 steps/s; a snapshot is never that late)
 const replayed = /** @type {number[]} */ ([]);   // SPEC-113: x, y after each step of a replay, kept until the correction is accepted (the log's own positions are what the next snapshot is compared with)
 export const predictor = {
+  acked: 0,                             // the last snapshot's ackSeq (it goes down only when the Room starts this kid a new input queue: he dropped and is back)
   n: 0,                                 // the steps taken since the level began
   log: /** @type {Map<number, { mx: number, my: number, tiptoe: boolean, x: number, y: number }>} */ (new Map()),   // per step: the input and where he was after it (step 0: where the level began)
   logic: { x: 0, y: 0 },                // where the replay says he is (the next step starts here)
@@ -20,7 +21,7 @@ export const predictor = {
   error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0, replays: 0, skipped: 0   // replays / skipped: the snapshots that replayed the unacknowledged steps / agreed with the prediction and did not (SPEC-113); maxWarm: the largest error after the first 20 snapshots (a second): the start is allowed its settling
 };
 export function resetPredict(x = 0, y = 0) {
-  Object.assign(predictor, { n: 0, error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0, replays: 0, skipped: 0 });
+  Object.assign(predictor, { n: 0, acked: 0, error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0, replays: 0, skipped: 0 });
   predictor.log.clear();
   predictor.log.set(0, { mx: 0, my: 0, tiptoe: false, x, y });
   predictor.logic = { x, y }; predictor.off = { x: 0, y: 0 }; predictor.cam = { x, y };
@@ -54,6 +55,8 @@ const note = err => {
  * distance of where he is now, which is no correction); the error is then that one.
  */
 export function reconcile(game, hero, server, ack) {
+  if (ack < predictor.acked) predictor.log.clear();   // SPEC-122: a new queue: the steps logged so far were the old one's to play (or are lost): none of them is replayed
+  predictor.acked = ack;
   const n = predictor.n, was = predictor.log.get(ack);
   if (was) {
     const err = Math.hypot(server.x - was.x, server.y - was.y);
