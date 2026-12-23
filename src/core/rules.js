@@ -13,6 +13,7 @@ import { trickKeepsDadOut, trickSpeedMul } from "./tricks/query.js";
 import { canAct, inDanger, inSafe, los, moveSolidAt, seeSolidAt } from "./world.js";
 import { dadDown, itemLife, touchWorldItem, worldItemKind } from "./worlditems.js";
 import { emitPickup, hugContact, hugReady, hugSound, pickKey, pickupKind, touchesItem, touchesStar } from "./pickup.js";
+import { bigCanPush } from "./vision.js";
 import { G } from "./active.js";
 
 // прибавка улучшения k для этого маленького: его уровень (взят при создании; у ботов нет) × step
@@ -391,7 +392,7 @@ export function checkContacts() {
       const wants = l.kind === "player" || l.task === "attack";   // боты обнимают только когда сами решили
       if (wants && hugReady(l)) hug(l, Math.atan2(l.y - G.big.y, l.x - G.big.x));
     }
-    else if (pushContact(l, pose) && G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0 && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
+    else if (pushContact(l, pose) && bigCanPush() && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
   }
 }
 // ---------- Спасалка 🩹 (SPEC-007): игрок сразу встаёт там, где он есть — лёжа, по дороге в домик или отдыхая ----------

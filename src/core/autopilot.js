@@ -5,7 +5,7 @@ import { bigListens } from "./hearing.js";
 import { steerPoint } from "./path.js";
 import { trickFreeze } from "./tricks/aware.js";
 import { trickHideSpot, trickQuiet } from "./tricks/query.js";
-import { canSee, inCone } from "./vision.js";
+import { bigCanPush, canSee, inCone } from "./vision.js";
 import { canUseKit, invOf, moveSpeed } from "./rules.js";
 import { walkDistances } from "./rain.js";
 import { launcherGoal, WORLD_KINDS } from "./worlditems.js";
@@ -32,8 +32,6 @@ const autoNav = l => {
   if (!G.autoNavs[l.id]) G.autoNavs[l.id] = { x: l.x, y: l.y, r: l.r, path: [], repath: 0 };
   return G.autoNavs[l.id];
 };
-// Большой сейчас может толкнуть (не в шоке, не лежит, не краснеет, не отдыхает после толчка)
-const bigDangerous = () => G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0;
 // Точка у спины Большого: издалека — в backDist px за ним, вблизи — вплотную (обнимашка)
 const backPoint = (l, d) => {
   const A = CFG.AUTOPILOT, a = G.big.dir + Math.PI, rr = d > A.backNear ? A.backDist : G.big.r + l.r - A.hugIn;
@@ -41,7 +39,7 @@ const backPoint = (l, d) => {
 };
 // Цель careful-игрока: { x, y, avoid (обходить взгляд), stop (px — ближе не подходить) }
 function autoGoalCareful(l) {
-  const A = CFG.AUTOPILOT, danger = bigDangerous();
+  const A = CFG.AUTOPILOT, danger = bigCanPush();
   if (G.big.slip > 0) return { x: G.big.x, y: G.big.y, avoid: false, stop: 0 };   // лежит после банана — обнимать с любой стороны!
   let down = null;                                       // упавший друг, которого ни один бот не поднимет быстрее
   for (const d of G.littles) {

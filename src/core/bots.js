@@ -6,7 +6,7 @@ import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
 import { resolveWalls, steerTo } from "./path.js";
 import { trickFreeze } from "./tricks/aware.js";
 import { trickHideSpot, trickKidCost, trickQuiet } from "./tricks/query.js";
-import { canSee, inCone } from "./vision.js";
+import { bigCanPush, canSee, inCone } from "./vision.js";
 import { launcherGoal } from "./worlditems.js";
 import { canAct, inDanger, inDangerXY, moveSolidAt } from "./world.js";
 import { G } from "./active.js";
@@ -127,7 +127,7 @@ function lurk(b, { back, speed, lurkTip, dt }, team, spots) {
 // SPEC-022: точка p (бот или упавший, к которому он идёт; o — бот рядом с ним) — перед самым злым папой ближе WIDE_PUSH_R + BOT_WIDE_KEEP
 // клеток, а он может толкнуть (не стоит после толчка, не в шоке, не лежит, не красный, не отдыхает)
 function wideDanger(p, o = null) {
-  if (bossPower(G.big.boss) !== "wide" || G.big.kind || G.big.pushCd > 0 || G.big.stun > 0 || G.big.slip > 0 || G.big.blush > 0 || G.big.noPush > 0) return false;
+  if (bossPower(G.big.boss) !== "wide" || G.big.kind || !bigCanPush()) return false;
   const keep = (CFG.WIDE_PUSH_R + CFG.BOT_WIDE_KEEP) * CELL + (o ? o.r * 2 : 0);
   return dist(p, G.big) < keep && angDiff(G.big.dir, Math.atan2(p.y - G.big.y, p.x - G.big.x)) <= CFG.WIDE_PUSH_ARC * Math.PI / 360;
 }
