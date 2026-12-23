@@ -3,6 +3,7 @@
 
 import { CFG, levelsPerWorld } from "../../core/config.js";
 import { bossFor } from "../../core/mood.js";
+import { slotName } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { art } from "../art.js";
 import { drawCard, paperUI } from "./paper.js";
@@ -96,7 +97,7 @@ function drawRewardLines(rw, x, y, w, { rowH: rowMax, maxH }, size, min, big, bi
 const MEDAL_ART = Object.freeze({ hugs: "badge_hugs", rescues: "badge_rescue" }), MEDAL_EMOJI = Object.freeze({ hugs: "🏅", rescues: "🩹" });   // (the emoji when the picture is not there)
 const slotLabel = slot => { const l = G.littles.find(q => q.slot === slot); return l ? nameOf(l) : nameFor(slot); };
 function contestOrder(rw) {
-  const mine = ui.onlineResult ? "p" + (rw.slot + 1) : null, rank = r => { if (r.slot === mine) return 0; return r.paid ? 1 : 2; };
+  const mine = ui.onlineResult ? slotName(rw.slot) : null, rank = r => { if (r.slot === mine) return 0; return r.paid ? 1 : 2; };
   return rw.contest.rows.map((r, i) => [r, i]).sort((p, q) => rank(p[0]) - rank(q[0]) || p[1] - q[1]).map(p => p[0]);
 }
 function drawContestRow(r, { x, y, w }, { size, min }) {

@@ -3,7 +3,7 @@
 import { CFG, COLS, FH, FW, ROWS, WORLDS } from "./config.js";
 import { emit } from "./events.js";
 import { hooks } from "./hooks.js";
-import { newRng, rand } from "./util.js";
+import { newRng, rand, slotName } from "./util.js";
 import { autoDecide } from "./autopilot.js";
 import { updateBig, updateBigPlayer } from "./big.js";
 import { updateBots } from "./bots.js";
@@ -210,7 +210,7 @@ export function createGame(opts = {}) {
   const g = newGame(opts);
   if (opts.keep) Object.assign(g, opts.keep);
   if (opts.practice !== undefined) { g.practice = practiceOf(opts.practice); g.tutorialGame = g.practice ? g.practice.step : 0; }
-  const slots = opts.slots || Array.from({ length: opts.players ?? 1 }, (_, i) => ({ slot: "p" + (i + 1), kind: "player" }));
+  const slots = opts.slots || Array.from({ length: opts.players ?? 1 }, (_, i) => ({ slot: slotName(i), kind: "player" }));
   withGame(g, () => { buildGame(g.world, g.level, slots); prepareScratch(); });
   return g;
 }

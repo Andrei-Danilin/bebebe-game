@@ -19,7 +19,7 @@ import { foundFind, ownedFindIds } from "../finds.js";
 import { decodeBig, decodeEcon, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeRain, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick } from "../../core/snapshot.js";
 import { canAct } from "../../core/world.js";
 import { hugSpot } from "../../core/rules.js";
-import { frameSteps, vrand } from "../../core/util.js";
+import { frameSteps, slotName, vrand } from "../../core/util.js";
 import { BIG_SKINS } from "../../core/wardrobe.js";
 import { bannerTick, burst, drainEvents, hintTick, viewTick } from "../fx.js";
 import { applyGameEvent, applyOnlineResult, setLastReward } from "../payout.js";
@@ -54,10 +54,10 @@ const mySignature = game => (typeof window !== "undefined" && typeof window.__bb
 export function startOnlinePlay() {
   const st = net.state, me = net.slot;
   if (!st || me < 0) return;
-  const slots = st.slots.map((s, i) => ({ slot: "p" + (i + 1), kind: i === me ? "player" : "bot", look: makeLook(s.kind === "human" && s.look ? netLook(s.look) : botOutfit(i)), glove: i === me ? progress.equip[0] ?? "none" : "none", upgrades: i === me ? { ...progress.upgrades } : undefined }));
+  const slots = st.slots.map((s, i) => ({ slot: slotName(i), kind: i === me ? "player" : "bot", look: makeLook(s.kind === "human" && s.look ? netLook(s.look) : botOutfit(i)), glove: i === me ? progress.equip[0] ?? "none" : "none", upgrades: i === me ? { ...progress.upgrades } : undefined }));
   slots.push(/** @type {any} */ ({ slot: "big", kind: "bot", skin: { ...BIG_SKINS[DAD_SKIN], extra: netDadExtra(st.slots[st.owner]?.look) } }));   // SPEC-078: the host's Dad wears the host's accessory
   // SPEC-076: this kid's own copy of the level's sticker — only when the Room places stickers (its welcome said so) and his save lacks it; the Room decides the pickup (never this device)
-  const findSlots = net.findsOn ? { ["p" + (me + 1)]: ownedFindIds() } : undefined;
+  const findSlots = net.findsOn ? { [slotName(me)]: ownedFindIds() } : undefined;
   const game = createGame({ world: st.world, n: st.n, mode: "online-a", seed: 1, slots, fx: true, findSlots });
   // SPEC-060: the Room names the level it built; a client whose own build of the same level is not the same one (a shared part changed that the version key did not catch) must not draw it
   if (st.sig && mySignature(game) !== st.sig) { levelMismatch(); return; }
@@ -131,14 +131,14 @@ function onFound(m) {
   if (m.slot !== net.slot) { ui.online.toast = { text: L().foundBy(slotNameText(m.slot)), t: ui.T }; return; }
   foundFind(m.id);
   const own = play.game && play.game.find;
-  if (own && own.parts) own.parts["p" + (m.slot + 1)] = "taken";
+  if (own && own.parts) own.parts[slotName(m.slot)] = "taken";
   send({ type: "foundAck", id: m.id });
 }
 // SPEC-113: the economy of THIS kid (star coins, spent kisses, kits and gloves) comes as `econ` messages, not in the snapshots; each (round, id) is applied once, in order — a message the Room sends again after a rejoin
 // is acknowledged and not paid twice — straight into the saves (the level need not be on screen). Only events of this kid's slot are paid
 function onEcon(m) {
   if (net.slot < 0) return;
-  const mine = "p" + (net.slot + 1), seen = net.econ;
+  const mine = slotName(net.slot), seen = net.econ;
   for (const { rd, id, e } of decodeEcon(m)) {
     if (rd < seen.rd || (rd === seen.rd && id <= seen.id)) continue;
     seen.rd = rd; seen.id = id;
@@ -151,7 +151,7 @@ function onSnapshot(m) {
   pushSnapshot(m, performance.now());
   statsSnapshot(performance.now(), m.q);
   play.pending = m; play.latest = m;
-  const mine = "p" + (play.slot + 1), g = play.game;
+  const mine = slotName(play.slot), g = play.game;
   if (g.trick && m.trick) decodeTrail(g.trick, m.trick);   // the prints join the trail once, as the snapshot arrives
   if (!g.fx) return;
   for (const e of filterEvents(m.events, mine, performance.now(), confirmMs(net.ping))) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)

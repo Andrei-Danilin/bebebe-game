@@ -3,9 +3,9 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, encodeSnapshot, r1, computeReward, createGame, freshProgress, gameOver, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, paySum, encodeSnapshot, r1, computeReward, createGame, freshProgress, gameOver, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, slotName, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
-export const slotName = i => "p" + (i + 1);
+export { slotName };
 
 // a kid's gear as the core's slot and Little One fields (a missing field is none)
 const gearFields = g => ({ glove: g.glove === "none" ? null : g.glove ?? null, gloveCharges: g.gloveCharges ?? 0, kisses: g.kisses ?? 0, kits: g.kits ?? 0 });
@@ -285,7 +285,7 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   }
   if (ownerSlot !== null) owner = { slot: ownerSlot, hash: play.hash, gain, opened, entitlement, split };
   const results = slots.map(i => {
-    const pay = payOf(i), actions = Object.values(pay).reduce((x, y) => x + y, 0), m = base(i), starCoins = statsOf(i).starCoins;
+    const pay = payOf(i), actions = paySum(pay), m = base(i), starCoins = statsOf(i).starCoins;
     const line = (reason, amount) => (amount > 0 ? [{ reason, amount }] : []), part = (reason, amount) => (amount ? [{ reason, amount }] : []);
     const actionLines = ACTION_LINES.flatMap(r => line(r, pay[r])), actionParts = ACTION_LINES.flatMap(r => part(r, pay[r]));
     const actionCoins = Object.fromEntries(ACTION_LINES.filter(r => r === "hugs" || pay[r]).map(r => [r, pay[r]]));   // (the hugs always, the others when not 0)

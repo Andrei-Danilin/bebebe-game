@@ -8,7 +8,7 @@ import { clearEvents } from "../core/events.js";
 import { createGame, newInput, teamSize, useGame } from "../core/game.js";
 import { levelType } from "../core/level/generate.js";
 import { canUseKit } from "../core/rules.js";
-import { clamp, newFrameLock, newRng, seedRandom as seedStream } from "../core/util.js";
+import { clamp, newFrameLock, newRng, seedRandom as seedStream, slotName } from "../core/util.js";
 import { L } from "../i18n.js";
 import { sticks } from "./devices.js";
 import { ownedFindIds } from "./finds.js";
@@ -62,7 +62,7 @@ const looksFor = (n, practice = G.practice) => ({ players: [playLook("p1"), play
 // the Big One (a bot) in the wardrobe's look; the shared stock of local play (one pool for p1/p2)
 function localSlots(n) {
   const looks = looksFor(n, practiceStep);
-  return [...Array.from({ length: n }, (_, i) => ({ slot: "p" + (i + 1), kind: "player", look: looks.players[i], glove: progress.equip[i] ?? "none", upgrades: progress.upgrades })),
+  return [...Array.from({ length: n }, (_, i) => ({ slot: slotName(i), kind: "player", look: looks.players[i], glove: progress.equip[i] ?? "none", upgrades: progress.upgrades })),
     ...looks.bots.map((look, bi) => ({ slot: "bot" + (bi + 1), kind: "bot", look })), { slot: "big", kind: "bot", skin: looks.big }];
 }
 const localStock = () => ({ shared: true, kisses: progress.inv.kisses, kits: progress.inv.rescues, gloves: { mittens: progress.inv.mittens, mega: progress.inv.mega } });

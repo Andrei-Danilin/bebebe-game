@@ -10,6 +10,8 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** the distance from a point to a rectangle { x, y, w, h } (0 inside it) */
 export const distToRect = (p, r) => dist(p, { x: clamp(p.x, r.x, r.x + r.w), y: clamp(p.y, r.y, r.y + r.h) });
+/** the slot id of the player or room seat i: p1 … */
+export const slotName = i => "p" + (i + 1);
 // SPEC-096: the mean and the standard deviation of a list of numbers ({ mean: 0, sd: 0 } for an empty one): the panel's jitter, the interpolation delay's spread
 export const meanSd = (a) => {
   const mean = a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
