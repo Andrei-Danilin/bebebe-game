@@ -9,6 +9,7 @@ import { waveAt } from "./tricks/waves.js";
 import { canAct, inDanger } from "./world.js";
 import { G } from "./active.js";
 
+const NONE = Object.freeze([]);
 const kidState = (S, l) => (S.kids[l.slot] ??= { dangerT: 0, spin: null, puddles: {}, truckT: 0, still: true, streak: 0, waveSeen: 0, waves: 0 });
 // true the first time for `key` in this level
 function once(S, key) {
@@ -30,7 +31,7 @@ export function initSecrets() {
 export function updateSecrets(dt) {
   const S = G.secrets;
   if (!S) return;
-  const events = eventsSince(S.seq);
+  const events = S.seq === G.eventSeq ? NONE : eventsSince(S.seq);   // most steps log nothing: the ring is not read
   S.seq = G.eventSeq;
   if (G.phase !== "play" || G.big.kind) return;
   for (const e of events) ON_EVENT[e.type]?.(S, e);
@@ -82,18 +83,23 @@ function watchSleepy(S, dt) {
   S.quiet = !G.big.player && dadCalm(G.big) ? S.quiet + dt : 0;
   if (S.quiet >= CFG.SECRETS.sleepy.quietTime && once(S, "sleepy")) fire("sleepy", "big");
 }
-// the biggest turn of the heading, either way, since any moment of the last spinTime s
-const turnedSince = (pts, a) => pts.reduce((m, p) => Math.max(m, Math.abs(a - p.a)), 0);
-// a player on the move who turns turns × 360° within spinTime s (the sum of his heading changes, unwrapped)
+// a maximum over a sliding time window: q = [t0, v0, t1, v1, …], the values falling from the front. Adds (t, v), drops what is older than `since`,
+// returns the window's maximum. A step costs the same however long the window, and makes no object
+function windowMax(q, t, v, since) {
+  while (q.length && q[q.length - 1] <= v) { q.pop(); q.pop(); }
+  q.push(t, v);
+  while (q[0] < since) { q.shift(); q.shift(); }
+  return q[1];
+}
+// a player on the move who turns turns × 360° within spinTime s: the sum of his heading changes (unwrapped, `a`) is that far, either way, from any moment of the window
 function watchDizzy(S, l, dt) {
-  const D = CFG.SECRETS.dizzy, k = kidState(S, l), now = G.stats.time, w = (k.spin ??= { last: l.dir, a: 0, pts: [], cool: 0 });
+  const D = CFG.SECRETS.dizzy, k = kidState(S, l), now = G.stats.time, w = (k.spin ??= { last: l.dir, a: 0, hi: [], lo: [], cool: 0 });
   w.cool = Math.max(0, w.cool - dt);
   w.a += normAng(l.dir - w.last); w.last = l.dir;
-  if (!l.moving || !canAct(l)) { w.pts.length = 0; return; }
-  w.pts.push({ t: now, a: w.a });
-  while (w.pts[0].t < now - D.spinTime) w.pts.shift();
-  if (w.cool > 0 || turnedSince(w.pts, w.a) < D.turns * 2 * Math.PI) return;
-  w.cool = D.cooldown; w.pts.length = 0;
+  if (!l.moving || !canAct(l)) { w.hi.length = w.lo.length = 0; return; }
+  const since = now - D.spinTime, up = windowMax(w.hi, now, w.a, since) - w.a, down = windowMax(w.lo, now, -w.a, since) + w.a;
+  if (w.cool > 0 || Math.max(up, down) < D.turns * 2 * Math.PI) return;
+  w.cool = D.cooldown; w.hi.length = w.lo.length = 0;
   fire("dizzy", l.slot);
 }
 // out of Dad's house on his feet in the last second of the countdown: the step before he was in it with ≥ DANGER_TIME − lastSecond s on the clock
