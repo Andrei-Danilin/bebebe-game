@@ -3,7 +3,7 @@
 // never draw the game's rng(); nothing here is read by any rule. None in a practice game or an online room (initSecrets), none once the level is won. Core module.
 import { CELL, CFG } from "./config.js";
 import { eventsSince, logEcon } from "./events.js";
-import { clamp, dist, normAng } from "./util.js";
+import { dist, distToRect, normAng } from "./util.js";
 import { puddleAt } from "./tricks/puddles.js";
 import { waveAt } from "./tricks/waves.js";
 import { canAct, inDanger } from "./world.js";
@@ -108,7 +108,6 @@ function watchCloseCall(S, l) {
   if (before > CFG.DANGER_TIME - CFG.SECRETS.closecall.lastSecond && l.state === "ok" && canAct(l) && !inDanger(l)) fire("closecall", l.slot);
 }
 // the distance from the point to the rect (0: inside it)
-const distToRect = (p, r) => dist(p, { x: clamp(p.x, r.x, r.x + r.w), y: clamp(p.y, r.y, r.y + r.h) });
 // a football a player kicked comes to the goal (the field's ponds are its goals): once per kick
 function watchGoal(S) {
   if (G.world !== "field") return;

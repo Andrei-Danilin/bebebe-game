@@ -7,27 +7,35 @@ import { emit, logEvent } from "./events.js";
 import { findSpot, cellCenter, keepOut, openNeighbours, pathFromKids } from "./finds.js";
 import { bigReach } from "./grid.js";
 import { levelSeed } from "./level/generate.js";
-import { clamp, dist, mulberry32, noGameRng } from "./util.js";
+import { dist, distToRect, mulberry32, noGameRng } from "./util.js";
 import { G } from "./active.js";
 
 /** the seed of a level's own stream for the snake's place */
 const snakeSeed = (world, level) => levelSeed(world, level) * 6113 + 41;
 
-// SPEC-125: the ground of the cover is free — a square of CFG.SNAKE.cover cells round the cell's centre, plus `rows` cells behind it (up the screen, where the tall picture rises):
-// no cell there is outside the map, blocked or kept out (houses, door aprons, trick pieces), and no bush or tree crown reaches in. `out`: keepOut()
-function coverFree(x, y, rows, out) {
+// SPEC-125: the ground of the cover is free — a square of CFG.SNAKE.cover cells round the cell's centre, `behind` rows longer up the screen (the tall picture rises there) and `beside` cells
+// wider on each side (the camera leans a picture out from the screen's middle): no cell there is outside the map, blocked or kept out (houses, door aprons, trick pieces), and no bush or tree
+// crown reaches in, and `fence` cells more lie between it and the side fences (a picture by them leans over them). `out`: keepOut()
+/** @param {number} x @param {number} y @param {number[]} want [behind, beside, fence] @param {ArrayLike<number|boolean>} out keepOut() */
+function coverFree(x, y, [behind, beside, fence], out) {
   const S = CFG.SNAKE, half = S.cover / 2, ring = Math.ceil(half - 0.5);   // ring: the cells each way the square reaches into
-  for (let j = y - ring - rows; j <= y + ring; j++) for (let i = x - ring; i <= x + ring; i++) {
+  if (x - ring - fence < 0 || x + ring + fence >= COLS) return false;
+  for (let j = y - ring - behind; j <= y + ring; j++) for (let i = x - ring - beside; i <= x + ring + beside; i++) {
     if (i < 0 || j < 0 || i >= COLS || j >= ROWS || G.blocked[j * COLS + i] || out[j * COLS + i]) return false;
   }
-  const cx = (x + 0.5) * CELL, cy = (y + 0.5) * CELL, side = half * CELL;
-  const reaches = (o, r) => Math.hypot(o.x - clamp(o.x, cx - side, cx + side), o.y - clamp(o.y, cy - side - rows * CELL, cy + side)) < r;
-  return !G.bushes.some(b => reaches(b, b.r)) && !G.trees.some(t => reaches(t, S.crown * t.s * CELL));
+  const c = cellCenter(x, y), w = (half + beside) * CELL, up = (half + behind) * CELL;
+  const ground = { x: c.x - w, y: c.y - up, w: 2 * w, h: up + half * CELL };
+  return !G.bushes.some(b => distToRect(b, ground) < b.r) && !G.trees.some(t => distToRect(t, ground) < S.crown * t.s * CELL);
 }
-// the cells to choose from: those with room behind the cover too, else those where its ground is free, else all of them (she is never lost)
+// the cells to choose from, the first that has any: room round the picture (CFG.SNAKE.room cells each side, twice that behind); the rows behind alone; `room` rows behind; its ground free — all
+// four also `room` cells off the side fences; its ground free wherever it is; all of them (she is never lost)
 function roomiest(cells, out) {
-  const free = cells.filter(c => coverFree(c.x, c.y, 0, out)), roomy = free.filter(c => coverFree(c.x, c.y, CFG.SNAKE.behind, out));
-  return [roomy, free, cells].find(list => list.length) ?? [];
+  const room = CFG.SNAKE.room;
+  for (const want of [[2 * room, room, room], [2 * room, 0, room], [room, 0, room], [0, 0, room], [0, 0, 0]]) {
+    const list = cells.filter(c => coverFree(c.x, c.y, want, out));
+    if (list.length) return list;
+  }
+  return cells;
 }
 // the cell of the level now built (the active game): { x, y } or null when no cell is fit. Fit: Dad can walk there and the kids can (minFromKids steps from their door), outside the houses, their
 // door aprons and the trick's pieces, not on or next to the sticker's spot, not a dead end (Dad passes by); among the fit cells the cover stands free (roomiest). Its own stream: snakeSeed
