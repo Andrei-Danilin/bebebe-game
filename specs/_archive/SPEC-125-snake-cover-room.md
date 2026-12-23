@@ -1,6 +1,6 @@
 # SPEC-125 — The snake's cover stands free
 
-Status: ready
+Status: done (merged by "Merge SPEC-125", see git log)
 Complexity: S
 Branch: SPEC-125-snake-cover-room
 Decided by: Andrei, 2026-12-23, with a screenshot of the park bush on a hedge: "fix it so that the bush with the snake does not overlap other trees / bushes / parts of the landscape when it is placed". How the free place is found is Claude's.
