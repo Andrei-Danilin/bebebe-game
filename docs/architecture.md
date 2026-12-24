@@ -207,7 +207,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/ui/phone.js` | the phone HUD: team chips and the rests' houses (`teamPlate`), `drawHUDPhone` (geometry in `ui/layout.js`) | — |
 | `src/client/ui/rain.js` | the coin rain's HUD: `drawRainBanner` (countdown, "Coin rain!"), `drawRainPlate`, `rainOn` | — |
 | `src/client/ui/screens.js` | the 2D pass of a frame (`drawUI`) and the per-mode dispatch (`drawOverlay`, `drawOverlayPhone`, `ONE_CALL`) | — |
-| `src/client/ui/story.js` | the story screen, `pageDots`, How to play, the comic bubbles (letters only), the story scenes, the first-launch card (`drawIntroCard`) | — |
+| `src/client/ui/story.js` | the story screen, `pageDots`, How to play, the comic bubbles (letters only), the story scenes | — |
 | `src/client/ui/sticker.js` | every drawing of a sticker: `drawSticker`, `drawStickerPicture`, `drawStickerShadow`, `drawFindSlot` | — |
 | `src/client/ui/extra-picture.js` | `drawExtraPicture(slot, idx, { x, y, size, locked })`: an accessory's picture or its grey silhouette | — |
 | `src/client/ui/secrets-draw.js` | the secrets on the 2D layer: `drawSecretJokes`, `drawSecretNote`, `drawUnknownCard`, `secretPicture`, `secretDrawn` | `drawn` |

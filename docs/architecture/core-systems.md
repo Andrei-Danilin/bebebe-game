@@ -44,7 +44,7 @@ Part of the code map: [architecture.md](../architecture.md).
   - `coins { reason: "star", amount }` at a star pickup (the slot is the `who` of the `star` event just before it);
   - `spent { slot, kind: "kiss" | "kit" | "glove", glove? }`;
   - on a win, `result { world, n, time, win, nobodyOut, fast, stats: { hugs, playerHugs, rests, starCoins, ... }, perSlot }` right after `win`;
-  - a practice win logs `practiceWin { step }` instead of `win`;
+  - a practice win logs `practiceWin` instead of `win`;
   - `secret`.
   The other coins lines of the reward are logged by the client when it pays them (`addCoins`).
 - **Effect queue `G.fx`** (not capped, drained by the client every step; `createGame({ fx: false })` keeps none): `sfx { name, slot? }`, `burst { kind, x, y, n, color }`, `pop { key, args, x, y, color, meaning }` (an `I18N` key and its arguments, the client translates;
@@ -93,7 +93,7 @@ Part of the code map: [architecture.md](../architecture.md).
 - Otherwise **`hearNoise(dt)`** runs before the search / look / patrol branches, so he still hears while he `search`es (a run decision: gating `search` too turned two balance targets red). While `hearCd <= 0` and `bigListens()` it sums `NOISE_RATE × dt × audible(l)` over all Little Ones.
 - **`audible(l)`** = 0 unless `isRunning`, no cloak, not `inSafe`, within `HEAR_RADIUS × CELL` and at an angle of at least `VISION_HALF` from `big.dir`; then 1 with `los` on the sight grid, else `HEAR_WALL`. A `loud` trick effect widens the radius for a kid (see [World tricks](#world-tricks)). Something heard: added;
   nothing heard (also during the cooldown): `noise` decays by `NOISE_DECAY × dt`.
-- **At `NOISE_TURN`** with a loudest runner (largest share, tie to the nearest), first the chance is rolled: `CFG.HEAR_CHANCE` (`CFG.TUTORIAL.hearChance`, 1, while `G.tutorialGame === 1`). A chance below 1 draws `rng()` (the gameplay stream, so sims repeat; a chance of 1 draws nothing).
+- **At `NOISE_TURN`** with a loudest runner (largest share, tie to the nearest), first the chance is rolled: `CFG.HEAR_CHANCE` (`hearChance()` of `practice.js`: 1 on the lesson's tiptoe step). A chance below 1 draws `rng()` (the gameplay stream, so sims repeat; a chance of 1 draws nothing).
   A miss sets `noise = 0`, `hearCd = HEAR_MISS_COOLDOWN`, logs `hearMiss { who, kind }` and returns (no turn).
 - **Heard**: `noise = 0`, `hearCd = HEAR_COOLDOWN`, `hearFace`, `hearTurnT = HEAR_TURN_TIME`, `hearRate`, `hearLook = rand(HEAR_LOOK)` (a gameplay `rng()` draw), `state = "look"`, `timer >= turn + look`, goal and path cleared; event `heard { who, kind }`; a player with `!heardHintDone` starts the hint.
 - In `look`: `hearTurnT > 0` calls `turnToward(hearFace)`; then `hearLook` counts down without the look spin; then the usual spin.

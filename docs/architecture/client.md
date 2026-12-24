@@ -48,7 +48,7 @@ Module state with one owner keeps its `let` and a setter for other modules (anot
 | `setNamesTyped` | `names.js` | `save.js` |
 | `setOnFit` | `screen.js` | the phone camera registers it |
 | `setHouseInfo` | `three/houses.js` | cleared by `buildMap3D` |
-| `setTutorial` / `setPracticeStep` | `tutorial-data.js` | `clearTutorial()` (both): `resetMenus`, `toMap`, `toHome`, `tutorialEnd` |
+| `setTutorial` / `setLessonDue` | `tutorial-data.js` | `clearTutorial()` (both): `resetMenus`, `toMap`, `toHome`, `tutorialEnd` |
 
 ### Storage
 
@@ -246,10 +246,10 @@ The game starts on `home`. Start order on the very first launch:
 
 1. `tick()` first opens the language screen (`lang`, `ui/lang.js`: `openLangScreen`, `moveLangSel`, `chooseLang`; `langDue` = `langPending()` and not `window.__bbNoIntro`). Its choice (or Escape: English, in `goBack`) calls `answerLang()` and goes back to `home`.
 2. Then the start comic (`scene`, `intro`) once the loading screen is gone (`introDue`).
-3. Then the "How to play" card and the tutorial (`tutorialDue`; see [Tutorial](#tutorial)).
+3. Then the tutorial: the playable lesson and the ready page (`tutorialDue`; see [Tutorial](#tutorial)).
 4. Then the map.
 
-The tutorial's pages are scenes (`tutorial_a/b/c/ready`; `tutorial_pics` = How to play's Pictures); its practice games are `play` / `pause` with `G.tutorialGame` set.
+The tutorial's pages are scenes (`tutorial_ready` after the lesson; `tutorial_pics` = How to play's Pictures); the lesson is `play` / `pause` with `G.tutorialGame` set.
 
 ### Settings and the grown-ups screen
 
@@ -491,67 +491,59 @@ In four languages and five sizes (640×360, 667×375 also at pixel ratio 2, 844�
 
 ### Step machine
 
-State and steps are in `tutorial-data.js`, the flow in `tutorial.js`.
+State, steps and pages are in `tutorial-data.js`, the flow in `tutorial.js`.
 
-- `TUTORIAL_STEPS = ["a", "game1", "b", "c", "d", "game2", "ready"]` is the review's list, also used by the Story's replay.
-- **`FIRST_STEPS = ["intro", ...TUTORIAL_STEPS]`** is the first launch's list (the "How to play" card first); `openFirstTutorial()` = `openTutorial("map", "intro", FIRST_STEPS)`.
-- `PRACTICE_STEPS = ["game1", "game2"]` is How to play's Practice. Practice and Pictures never use `FIRST_STEPS`.
-- State **`tutorial`** = `{ i, back: "map" | "story", keep: { world, level, players }, steps }` or null (`steps` = this run's list). **`G.tutorialGame`** = 0 | 1 | 2, set by `createGame({ practice })` from the practice step.
+- `TUTORIAL_STEPS = [LESSON_STEP, "ready"]` (`LESSON_STEP = "game1"`) is the first launch and `openFirstTutorial()`: the playable lesson, then the "You're ready!" page.
+- `PRACTICE_STEPS = [LESSON_STEP]` is How to play's Practice.
+- State **`tutorial`** = `{ i, back: "map" | "story", keep: { world, level, players }, steps, track }` or null. `lessonDue` says the next local game is built as the lesson (`createGame({ practice })`); **`G.tutorialGame`** = 0 | 1.
 
-`openTutorial(back, from?, steps = TUTORIAL_STEPS)` → `tutorialShow()`:
+`openTutorial(back, from?, steps = TUTORIAL_STEPS, track)` → `tutorialShow()`:
 
-- A sheet step opens the scene `tutorial_<s>` (`TUTORIAL_SCENES`, drawn by the scene screen; `openScene(id, then, { mark: false, skip })`: `skip` makes Skip run its own function and shows it on every page, the last page of a sheet says Next).
-- A game step is `startTutorialGame(g)` (`practiceStep = g`, Park 1 keys, `startGame(1)` → `createGame({ practice })` sets `G.tutorialGame`, then `rewardDue = false` and no banner).
+- The lesson step is `restartTutorialGame()` (Park 1 keys, `startGame(1)`, then `rewardDue = false` and no banner).
+- The `ready` step opens the scene `tutorial_ready` (`TUTORIAL_SCENES`; `openScene(id, then, { mark: false, skip })`: `skip` makes Skip run its own function).
 
 Moving on:
 
-- `tutorialNext()`: the next step (after pages, and from `winNow()` instead of the win screen when `G.tutorialGame`).
-- `tutorialSkip()` (page Skip / Escape / pad B on a page, the pause action, the corner button `tutorial:skip`, Q and pad B in the practice pause) and the end both go to `tutorialEnd()`: `seen.tutorial`, the menu's world / level / players back (`resetWorld(keep.players)`), then `openMap()` or the Story's rules page.
-- `restartTutorialGame()` is the pause's Try again; Resume = `resumeGame`. `resetMenus()` clears it all (tests: `resetGame`).
-- After a practice win the practice world stays loaded behind the next pages (`levelInfo.type` `"tutorial"`) until the next `resetWorld` (the next practice game or `tutorialEnd`).
+- `tutorialNext()`: the next step (after the page, and on the lesson's `practiceWin` instead of the win screen).
+- `tutorialSkip()` (page Skip / Escape / pad B, the pause action, the corner button `tutorial:skip`, Q and pad B in the lesson's pause) and the end both go to `tutorialEnd()`: `seen.tutorial`, the menu's world / level / players back, then `openMap()` or the Story's rules page.
+- `restartTutorialGame()` is also the pause's Try again (the lesson from step 1); Resume = `resumeGame`. `resetMenus()` clears it all (tests: `resetGame`).
+- After a practice win the lesson's world stays loaded behind the ready page (`levelInfo.type` `"tutorial"`) until the next `resetWorld`.
 - Guards: `giveReward`, `leaveLevel` and `addCoins` do nothing while `G.tutorialGame` is set.
 
-Numbers: `CFG.TUTORIAL` (gameplay: hearts, speeds, rates, stock, timings, `scriptMax` / `scriptTurn` / `scriptPushPad`) and `CFG.TUTORIAL_LOOK` (looks: the corner Skip width, the map layout, flowers, fallback figures / pages / proportions), both in `src/core/config.js`.
+Numbers: `CFG.TUTORIAL` (gameplay: hearts, rates, stock, timings), `CFG.TUTORIAL_LOOK` (the map layout, the target places, the pages' fallbacks), both in `src/core/config.js`; `LOOK.LESSON_LOOK` (the target and the control cue).
 
 ### First launch
 
-`tutorialDue = firstTutorial(progress) && !window.__bbNoTutorial` (computed at start). `firstTutorial(p)` (pure) = intro and tutorial not seen and no won level. `frame()` opens the intro with `then = openFirstTutorial` (the card first, then the pages). Tests skip it like the intro: the helpers' init script sets `window.__bbNoTutorial` unless `openGame(page, { tutorial: true })`.
+`tutorialDue = firstTutorial(progress) && !window.__bbNoTutorial` (computed at start). `firstTutorial(p)` (pure) = intro and tutorial not seen and no won level. `frame()` opens the intro with `then = openFirstTutorial`, so the lesson follows the comic with no page between. Tests skip it like the intro: the helpers' init script sets `window.__bbNoTutorial` unless `openGame(page, { tutorial: true })`.
 
-**Resume.** The first-launch pass is tracked (`tutorial.track`); `notePending` writes the step it reaches into `seen.tutorialPending`, absent from the `ready` page on. `resumeDue` (`main.js`, `resume.js`) then opens the "Shall we finish learning how to play?" card once on a later launch: Yes → `resumeTutorial` from that step; Later / Escape / pad B → cleared. See [Save data](saves.md#save-data).
+**Resume.** The first-launch pass is tracked (`tutorial.track`); `notePending` writes `seen.tutorialPending = "game1"` at the lesson and removes it at the `ready` page. `resumeDue` (`main.js`, `resume.js`) then opens the "Shall we finish learning how to play?" card once on a later launch: Yes → `resumeTutorial` (the whole pass from the lesson's beginning, untracked); Later / Escape / pad B → cleared. See [Save data](saves.md#save-data).
 
 ### Pages
 
-`tutorialPages(sheet)` (`"pics"` gives all twelve of a, b, c) → the four `CFG.MENU_LOOK.scene.panels` crops of `tutorial_<sheet>` with `L().tut.<sheet>` captions (`tut.a(key)`: the A4 hint by device, `tiptoeKey` / `tiptoeTouch`) and `fallback` = `CFG.TUTORIAL_LOOK.pages[sheet][i]`. The ready page shows `story_win`.
-
-The step `intro` is the scene `tutorial_intro` (a page with `card: true`):
-
-- `L().howToPlay` as the title, `tut.introLine`, the picture `howto_card` (paper mode with a `crop`; no picture → the A1 panel of `tutorial_a`, `art2` / `crop2`, or the fallback figures), drawn by `drawIntroCard` in `ui/story.js`.
-- Its buttons are `tut.introGo` (`scene:next`, green, wider than "Next") and Skip (`tutorialSkip`: the whole tutorial, `seen.tutorial`).
+`tutorialPages(sheet)` (`"pics"` gives all sixteen of a, b, c, d) → the four `CFG.MENU_LOOK.scene.panels` crops of `tutorial_<sheet>` with `L().tut.<sheet>` captions (`tut.a(key)`: the A4 hint by device, `tiptoeKey` / `tiptoeTouch`) and `fallback` = `CFG.TUTORIAL_LOOK.pages[sheet][i]`. `"ready"` is one page, `story_win`.
 
 Without the picture `drawTutorialFallback(rect, [figure, ...icons])` draws a paper page: a crop of `story_start` / `story_win` (`TUTORIAL_LOOK.figures`; else the pencil figures of `storyPlaceholder(r, false, false)`) and the icons. `sceneInfo.art = "fallback"`, `sceneInfo.pieces` = what was drawn. `tutorialArtNames()` feeds `artTableNames()`.
 
-### The practice games
+### The lesson
 
-`G.tutorialGame` guards keep the real levels untouched. The rules of the practice are in the core (`src/core/practice.js`).
+`G.tutorialGame` guards keep the real levels untouched. The rules are in the core (`src/core/practice.js`, the map in `src/core/practice-map.js`).
 
-- `resetWorld` builds `applyTutorialMap()` (`tutorialLevelGen()`): hand-made, no randomness. `placeSmallHome`, `bigHouse` in the meadow's bottom-right corner, a `hedge` along `tutorialMapRect()` (`CFG.TUTORIAL.mapArea` of the 30 × 20 grid → 21 × 14), bushes / trees / rock / pond from `TUTORIAL_LOOK`, trees beyond;
-  `reachable = connectivity().seen`; `levelInfo.type = "tutorial"` (part of `mapKey()` so the 3D map is rebuilt). One player + `TUTORIAL.bots` bots, Dad's hearts `hearts1` / `hearts2`, no boss.
-- **`tutorialSetup()`**: `tut = { script, hint, bothDown, seq, hintT, fell }`; `tutorialInv` (the practice's own `{ kisses, rescues, mittens, mega }`: game 2 `TUTORIAL.kisses` / `kits`); the usual kit and heard hints off; game 1 puts Dad at `TUTORIAL_LOOK.dadStart` facing the bot; game 2 `itemCd = itemEvery`.
-- Rule overrides: `bigSpeeds()` = Park 1's × `speedMult`; `pushRecover()` × `pushCooldownMult` in game 2; `gloveOf` → null; **`gameInv()`** (`src/core/rules.js`) is the stock every play-time read and spend uses (kisses, kit, HUD, buttons, autopilot), the real `progress.inv` only outside the practice;
-  `updateDowned` keeps no timer and never sends anyone home; `randomFreePoint` / `spawnItem` stay on `reachable` cells; `updateItems` spawns nothing in game 1 and `itemEvery` / `itemMax` / `bananaShare` / `bananaMin` kinds in game 2; `updateStars` nothing.
-- Game 1's script: `updateBig` only turns to `littles[1]` and pushes it while `tut.script` (at most `scriptMax` s, then hint 2); `updateBots` runs that bot at Dad (`task` `script`; rescuing a fallen player goes first) and otherwise lets it play as a bot that never takes the attack token (flee, lurk, rescue, never hugs).
-- **`updateTutorial(dt)`** (in `update` after `updateDowned`): both down for `bothDownStand` s → both stand at their spawns; game 1 hint steps 1 → 2 → 3 (`tut.hint`; the friend falling again sends it back to 1); game 2 → `updateHints2` (1 item, 2 banana, 3 kiss, 4 kit after the first fall; each until done, or `hintTimeout`).
-  The flags `tut.did` are set by `tutorialNote(e)` from `logEvent` and by `throwKiss`.
-- `tutorialHintText()` / `tutorialHintOn()`; drawn by **`hintPlate(id, text, x, bottom, w, size, min, pad)`** (`ui/hud.js`; the heard-hint plate, shared; `tutorialHintRect`) where the heard hint goes. HUD: `timerText()` → `tut.practice`; the corner Skip (desktop: right of the buttons, as wide as its label needs (`btnNeed`); phone: a square ⏭ in the button row).
+- `resetWorld` builds `applyTutorialMap()`: hand-made, no randomness. `placeSmallHome`, `bigHouse` in the meadow's bottom-right corner, a `hedge` along `tutorialMapRect()` (`CFG.TUTORIAL.mapArea` of the 30 × 20 grid → 21 × 14), bushes / trees / rock / pond from `TUTORIAL_LOOK`, trees beyond; `reachable = connectivity().seen`; `levelInfo.type = "tutorial"` (part of `mapKey()` so the 3D map is rebuilt). One player + `TUTORIAL.bots` bots, Dad's hearts `TUTORIAL.hearts`, no boss.
+- **`G.tut`** = `{ step 1…7, t, from, face, heard, fell, target, done, bothDown }` (`tutorialSetup()`); `tutorialInv` is the lesson's own stock (`TUTORIAL.kisses` / `kits`); the usual kit and heard hints are off.
+- **The step table** (`STEPS`): each row says `pose` (Dad stands), `hears`, `pushes`, `alert` (he never mishears), `botHugs`, `items` (`any` / `none` / `banana`), `enter`, `late`, `refill`, `target`, `done`. The other core modules ask it through `dadPose`, `dadMayPush`, `dadHears`, `hearChance`, `botMayHug`, `botBaits`, `itemRule`, `heartFloor`; none of them reads a step number. A standing Dad is `lessonStand` (`big.js`).
+- Rule overrides in every step: `bigSpeeds()` = Park 1's × `speedMult`; `pushRecover()` × `pushCooldownMult`; `updateDowned` keeps no timer and never sends anyone home; `randomFreePoint` / `spawnItem` stay on `reachable` cells; `updateStars` nothing.
+- **`updateTutorial(dt)`** (in `update` after `updateDowned`): both down for `bothDownStand` s → both stand at their spawns; a step ends when its `done()` holds, or (1–6) after `stepMax` s. A new step emits `hint { kind: "practice", step, done }`; with `done`, `fx.js` `cheerStep` shows "Super!" with a burst and a sound.
+- The words: `tutorialHintText()` (`L().tut.steps`) / `tutorialHintOn()`; drawn by **`hintPlate(id, text, x, bottom, w, size, min, pad)`** (`ui/hud.js`; the heard-hint plate, shared; `tutorialHintRect`). The touch swipe line is off (`swipeNoteOn`). HUD: `timerText()` → `tut.practice`; the corner Skip (desktop: right of the buttons; phone: a square ⏭ in the button row).
+- **Target and control cue** (`ui/lesson.js`): `drawLessonTarget` (before the HUD) draws the pulsing ring and the bouncing arrow at `G.tut.target`; `drawLessonCue` (after the HUD) adds an edge arrow when the target is not seen (`drawEdgeArrows`, kind `lesson`) and the cue of `ui.device` (`touch` / `keys` / `pad`; `input.js` `noteDevice`, a mouse says nothing): a finger at the stick zone or the 👣 / 💋 button, key caps, or the pad's stick / button. The cue of a step is `LOOK.LESSON_LOOK.steps[step - 1].cue` and hides while the kid does it. `ui.lessonMarks` records the frame.
 
 ### Rules page
 
 `drawRulesPage` (`ui/story.js`): rules with art icons (`RULE_ICONS` → sprites, ~`MENU_LOOK.story.rules.icon` × the text) on the left, the `tutorial_a` sheet in a paper frame on the right, the controls under the rules (phone: under the picture, touch line only). The rules and controls shrink together (not below the hint size) to fit (`MENU_LOOK.story.rules`).
 
-Bottom row: "For grown-ups" on the left; on the right, both drawn with `homeButton`:
+Bottom row, on the right, both drawn with `homeButton`:
 
-- **Pictures**: `openPictures()` = `openScene("tutorial_pics", backToRules, { mark: false, skip: backToRules, back: true })`, the 12 pages A1…C4, `tutorialPages("pics")`; key V, pad X.
-- **Practice**: `openPractice()` = `openTutorial("story", "game1", PRACTICE_STEPS)`; Enter / Space / pad A.
+- **Pictures**: `openPictures()` = `openScene("tutorial_pics", backToRules, { mark: false, skip: backToRules, back: true })`, the 16 pages A1…D4, `tutorialPages("pics")`; key V, pad X.
+- **Practice**: `openPractice()` = `openTutorial("story", null, PRACTICE_STEPS)`; Enter / Space / pad A.
 
 ## Errors and lifecycle
 
@@ -577,7 +569,7 @@ The texts are inline in en / es / pt / ru (language: the save, then `bebebe-lang
 
 `reportError(err)` → `logError` and, once `__bbReady`, the DOM card `#oops` once (the game pauses if it was playing).
 
-- Buttons: in a level `resume` (Continue; resumes only if the card paused) and `restartLevel` (`retryLevel`, or the practice game again); elsewhere `resume` and `home`.
+- Buttons: in a level `resume` (Continue; resumes only if the card paused) and `restartLevel` (`retryLevel`, or the lesson again); elsewhere `resume` and `home`.
 - An online level (`ui.onlinePlay`) counts as elsewhere and is never paused: Home goes through `toHome`, which asks "Leave the room?".
 - The same error again right after Continue also gets `tryAgain` (reload).
 - While a card is open, keys and pad buttons go to it (`cardOpen`, `pressCard`), not to the game: Left / Right move between its buttons, Enter or pad A presses one.

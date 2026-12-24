@@ -38,7 +38,7 @@ Part of the code map: [architecture.md](../architecture.md).
 `tests/stall/` (not in `npm run test:core`; about 1.5 min locally; the CI job `stall`):
 
 - `detector.mjs`: `stallDetector()` + `observe(g)` after every step flags the Big One (`kind` in each report).
-  - **Short:** for more than `CFG.BALANCE.STALL.TIME` s (3) of game time he stays within `STALL.MOVE_CELLS` cells (0.5) of where the window began while he is in `patrol` or `search` and is not stunned, red, slipped, resting after a push (`pushCd`), kind, turning to / looking after a hearing (`hearTurnT` / `hearLook`) or in the practice game 1 script.
+  - **Short:** for more than `CFG.BALANCE.STALL.TIME` s (3) of game time he stays within `STALL.MOVE_CELLS` cells (0.5) of where the window began while he is in `patrol` or `search` and is not stunned, red, slipped, resting after a push (`pushCd`), kind, turning to / looking after a hearing (`hearTurnT` / `hearLook`) or in a lesson step where he stands.
   - **Long:** for more than `STALL.LONG_TIME` s (15) he stays inside the same radius in `patrol`, `search` and `look` together (this catches the look, short step, look loop of a boxed-in Dad), with the same exceptions. Its own cases: `tests/core/dad-unstuck.test.mjs`.
 - `stall.test.mjs` plays every level of every world (6 × 20) with the careful and the reckless autopilot for `STALL.GUARD_TIME` s (120) each, 1 player + 4 bots, seeded, one test per world. It fails with world / level / style / seed / time / state / position / goal / lastSeen of every stall.
 - `npm run test:stall` = `node --test --test-concurrency=1 "tests/stall/*.test.mjs"`. `STALL_WORLDS=school STALL_LEVELS=19,20` narrows it; `STALL_SALT=n` shifts the seeds to look for more.
