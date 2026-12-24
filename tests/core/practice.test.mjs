@@ -136,23 +136,56 @@ test("step 4, rescue: Dad turns to the bot and pushes him, then nobody; the frie
   assert.deepEqual([bot.state, g.tut.done[3]], ["ok", true]);
 });
 
-test("step 5, banana: Dad walks, only bananas and always one; its target is the nearest; Dad slips — done", () => {
+// a banana right under Dad; the lesson's step a moment later
+function slipNow(g) {
+  g.items = [{ id: 900, kind: "banana", x: g.big.x, y: g.big.y, t: 0, life: 99 }];
+  run(g, 0.3, () => g.tut.step !== 5);
+}
+// step 5 with `who` standing in front of Dad until he is after him
+function chased(g, who) {
+  skipTo(g, 5);
+  for (const l of g.littles) place(l, g.spawns.small[l.id].x, g.spawns.small[l.id].y);
+  Object.assign(g.big, { dir: 0, state: "look", timer: 0, noPush: 0, pushCd: 0 });
+  place(g.littles[who], g.big.x + 4 * CELL, g.big.y);
+  g.littles[1 - who].botWait = 99;
+  assert.ok(run(g, 0.2, () => g.big.state === "chase"), "he is after him");
+  return g;
+}
+
+test("step 5, banana: Dad walks, only bananas and always one; its target is the nearest", () => {
   const g = skipTo(newLesson(), 5), dad = { x: g.big.x, y: g.big.y };
   place(g.littles[0], g.spawns.small[0].x, g.spawns.small[0].y);
   const kinds = new Set();
   let without = 0;
-  run(g, 20, () => g.tut.step !== 5, gm => {
+  run(g, 10, () => g.tut.step !== 5, gm => {
     for (const it of gm.items) kinds.add(it.kind);
     if (!gm.items.some(it => it.kind === "banana")) without++;
   });
   assert.deepEqual([[...kinds], without <= 1], [["banana"], true]);
-  if (g.tut.step === 5) {
-    assert.ok(!near(g.big, dad, 1), "he walks");
-    assert.ok(g.items.some(it => near(it, g.tut.target, 1)));
-    g.items = [{ id: 900, kind: "banana", x: g.big.x, y: g.big.y, t: 0, life: 99 }];
-    run(g, 0.2, () => g.tut.step === 6);
-  }
-  assert.deepEqual([g.tut.step, g.tut.done[4]], [6, true]);
+  assert.ok(!near(g.big, dad, 1), "he walks");
+  assert.ok(g.items.some(it => near(it, g.tut.target, 1)));
+});
+
+test("step 5: a slip on patrol or after the bot is no Super!: the step goes on and a banana lies again", () => {
+  const g = skipTo(newLesson(), 5);
+  for (const l of g.littles) Object.assign(place(l, g.spawns.small[l.id].x, g.spawns.small[l.id].y), { botWait: 99 });
+  Object.assign(g.big, { state: "patrol", goal: null, path: [] });
+  g.fx.length = 0;
+  slipNow(g);
+  assert.ok(g.big.slip > 0, "he slipped");
+  assert.deepEqual([g.tut.step, g.tut.done[4], hints(g)], [5, false, []]);
+  run(g, 0.2);
+  assert.ok(g.items.some(it => it.kind === "banana" && it.t < 999));
+  const bot = chased(newLesson(), 1);
+  slipNow(bot);
+  assert.deepEqual([bot.big.slip > 0, bot.tut.step, bot.tut.done[4]], [true, 5, false]);
+});
+
+test("step 5: Dad slips while he chases the player — done", () => {
+  const g = chased(newLesson(), 0);
+  g.fx.length = 0;
+  slipNow(g);
+  assert.deepEqual([g.tut.step, g.tut.done[4], hints(g)], [6, true, [[6, true]]]);
 });
 
 test("step 6, kiss: Dad faces the player and pushes nobody, the kisses never run out; a kiss that hits — done", () => {
@@ -222,8 +255,7 @@ test("stepMax moves every step 1–6 on, not as done: an idle player reaches ste
   run(g, 6 * T.stepMax + 1, () => g.tut.step === 7, gm => { if (gm.tut.step !== seen.at(-1)) seen.push(gm.tut.step); });
   assert.deepEqual([...seen, g.tut.step].filter((s, i, a) => s !== a[i - 1]), [1, 2, 3, 4, 5, 6, 7]);
   assert.ok(g.stats.time <= 6 * T.stepMax + 1);
-  assert.deepEqual(hints(g).map(h => h[0]), [2, 3, 4, 5, 6, 7]);
-  assert.deepEqual(hints(g).filter(h => h[0] !== 6).map(h => h[1]), [false, false, false, false, false], "only step 5 may end by itself: Dad walks and can slip on a banana");
+  assert.deepEqual(hints(g), [2, 3, 4, 5, 6, 7].map(n => [n, false]));
   g.fx.length = 0;
   run(g, T.stepMax + 5);
   assert.deepEqual([g.tut.step, g.phase, hints(g)], [7, "play", []]);

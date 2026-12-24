@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "078e7ad9ef";
+const SRC_HASH = "506d2d197d";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -96,7 +96,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=72624f0df4", "./src/client/ui/win.js?v=915dd1f311",
   "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49",
   "./src/core/active.js?v=32f9ef8fd6", "./src/core/autopilot.js?v=41906fb378", "./src/core/big.js?v=4942dfe14e",
-  "./src/core/bots.js?v=a6df847d49", "./src/core/build.js?v=0aa3b94d5c", "./src/core/compat.js?v=1777cff741",
+  "./src/core/bots.js?v=a6df847d49", "./src/core/build.js?v=0a338b01fa", "./src/core/compat.js?v=1777cff741",
   "./src/core/config.js?v=1e5ea1ab7b", "./src/core/contest.js?v=553c613570", "./src/core/deploy.js?v=e5c216a986",
   "./src/core/difficulty.js?v=88995a1ad7", "./src/core/economy.js?v=739ad55c2c", "./src/core/events.js?v=10d05eeb7d",
   "./src/core/finds.js?v=151ab906d0", "./src/core/game.js?v=2f87e0cce2", "./src/core/grid.js?v=58c8fc9a81",
@@ -106,7 +106,7 @@ const PRECACHE_SRC = [
   "./src/core/level/load.js?v=dcb44bb10c", "./src/core/level/report.js?v=eda35479d2",
   "./src/core/level/validate.js?v=37887e3ebc", "./src/core/mood.js?v=65a5548f9d",
   "./src/core/online-reward.js?v=fcff2983d5", "./src/core/path.js?v=93d565f662", "./src/core/pickup.js?v=749324736c",
-  "./src/core/practice-map.js?v=bbe8ead963", "./src/core/practice.js?v=2535843e8c",
+  "./src/core/practice-map.js?v=bbe8ead963", "./src/core/practice.js?v=a269680687",
   "./src/core/progress-rules.js?v=a5f567ba75", "./src/core/rain.js?v=9ecd09d881", "./src/core/rules.js?v=9b4fd5c2fd",
   "./src/core/secrets.js?v=602e8dec16", "./src/core/snake.js?v=5e86028c5d", "./src/core/snapshot.js?v=43d225dbce",
   "./src/core/soundloops.js?v=a70e230333", "./src/core/tricks/aware.js?v=d70aa68ca3",

@@ -23,9 +23,10 @@ const cellPoint = (/** @type {number[]} */ c) => ({ x: c[0] * CELL, y: c[1] * CE
 // a place `gap` px behind a Dad who looks along dir
 const behindDad = (dir, gap) => { const d = G.big.r + player().r + gap; return { x: G.big.x - Math.cos(dir) * d, y: G.big.y - Math.sin(dir) * d }; };
 const faceAway = () => { G.tut.face = angleFrom(player(), G.big); };
-const happened = type => eventsSince(G.tut.from).some(e => e.type === type);
 const hugged = () => G.stats.playerHugs > 0;
 const kissedDad = () => eventsSince(G.tut.from).some(e => e.type === "kiss" && e.result === "hit" && e.who === 0);   // the player's own kiss
+// step 5: a lured Dad's slip — he was going after the player (not on patrol, not after the bot); he keeps that state while he slides
+const lured = () => G.big.slip > 0 && G.big.state === "chase" && dist(G.big.lastSeen, player()) < dist(G.big.lastSeen, friend());
 const snuck = () => {
   const p = player(), near = G.big.r + p.r + CFG.TUTORIAL.nearCells * CELL;
   return hugged() || (p.state === "ok" && dist(p, G.big) < near && angDiff(G.big.dir, angleFrom(G.big, p)) > CFG.BEHIND_ANGLE);
@@ -60,7 +61,7 @@ const STEPS = Object.freeze([
   { ...STILL, enter: faceAway, hears: l => l === player() && G.tut.heard < CFG.TUTORIAL.hearMax, alert: true, target: () => behindDad(G.tut.face, CELL / 2), done: snuck },
   { ...STILL, target: () => behindDad(G.big.dir, 2), done: hugged },
   { ...STILL, pose: baitPose, pushes: baiting, target: () => spot(friend()), done: () => G.tut.fell && friend().state === "ok" },
-  { ...WALK, items: "banana", target: nearestBanana, done: () => happened("slip") },
+  { ...WALK, items: "banana", target: nearestBanana, done: lured },
   { ...STILL, enter: () => { G.items = []; }, pose: () => ({ face: angleFrom(G.big, player()), bait: null }), refill: true,
     target: () => spot(G.big), done: kissedDad },
   { ...WALK, botHugs: true, items: "mixed", enter: startSolo, done: () => G.big.hp <= 0 }

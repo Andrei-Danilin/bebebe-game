@@ -29,7 +29,7 @@ One local game: one player, one bot, the fixed practice map, `practice: 1`. `G.t
 | 2 | sneak | Dad stands with his back to the player, the target is the spot behind him. Running close makes him turn round (he always hears); he looks, does not push, and turns back. After `hearMax` turns he hears no more | the player is behind Dad and near (`nearCells`), or has hugged him |
 | 3 | hug | Dad still stands; the target is his back | the player's first hug (step 2 and 3 may end together) |
 | 4 | rescue | Dad turns to the bot, the bot runs at him and is pushed (today's script). Then Dad stands and pushes nobody. The target is the friend | the bot is up again after having fallen |
-| 5 | banana | Dad walks and chases (slow, as today's practice). At least one banana always lies on the meadow, no other item. The target is the nearest banana | Dad slips |
+| 5 | banana | Dad walks and chases (slow, as today's practice). At least one banana always lies on the meadow, no other item. The target is the nearest banana | Dad slips while he chases the player |
 | 6 | kiss | Dad stands facing the player and pushes nobody. The practice stock never runs out in this step. The target is Dad | the player threw a kiss that hit |
 | 7 | alone | Dad has exactly `soloHearts` hearts; he is slow and rests twice as long after a push; items as in today's practice 2; the bot is a normal bot. No target, no control picture | Dad's last heart is gone → practiceWin |
 
