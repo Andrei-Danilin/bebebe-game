@@ -46,4 +46,9 @@ const drawnOnline = page => page.waitForFunction(() => window.__bb.mode === "onl
 const buttonDrawn = (page, id) => page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 });
 const tap = async (page, id) => { await buttonDrawn(page, id); return page.evaluate(k => window.__bb.tapButton(k), id); };
 
-module.exports = { MOCK, setUrl, mockServer, human, BOT, waitView, drawnOnline, buttonDrawn, tap };
+// a snapshot as the Room sends it (online/sim.js → core/snapshot.js), five kids; `extra` overrides the fields of the kid `i`
+const snapLittle = (i, extra = {}) => ({ i, x: 120 + i * 40, y: 220, d: 0, st: "ok", k: 0, mv: 0, sp: 0, w: 0, dn: 0, rs: 0, dz: 0, ha: 0, iv: 0, fx: [0, 0, 0], ks: 0, kt: 0, gc: 0, ...extra });
+const snapshotOf = (tick, kids, events = []) => ({ type: "snapshot", tick, ackSeq: 0, littles: kids, big: { x: 700, y: 500, d: 0, hp: 3, mhp: 3, st: "patrol", mv: 0, w: 0, stun: 0, slip: 0, sk: 0, bl: 0, kd: 0, fl: 0 },
+  items: [], stars: [], kisses: [], shots: [], hud: { t: 5, hugs: 0, hp: 3, mhp: 3, ph: "play" }, events });
+
+module.exports = { MOCK, setUrl, mockServer, human, BOT, waitView, drawnOnline, buttonDrawn, tap, snapLittle, snapshotOf };
