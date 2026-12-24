@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- The first time a child takes the speed boots, the cloak or the shield, plays with mittens on, or comes near a first hidden sticker, a small picture plate says in a few words what it does; the game does not stop, and each tip comes once per device (SPEC-127).
 - The first launch teaches by playing: after the comic the kid stands on a meadow and learns to run, tiptoe, hug, help a friend, use a banana and blow a kiss, one step at a time, instead of reading tutorial pages and playing two practice games (SPEC-126).
 - Nothing new to play: the game's code says several of its rules in one place now and unused code and texts are gone (SPEC-124).
 - The banana snake's hiding place now stands on free ground: it no longer lies over a hedge, a wall, a tree, a bush or other parts of the level (SPEC-125). Online: older versions must update.

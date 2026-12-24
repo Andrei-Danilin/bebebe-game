@@ -182,7 +182,7 @@ the camera frame from `camRect()` (white line on a faint dark shade), the border
 - team chips in **`teamRect()`** under the mini-map, and under them the three little houses of the rests (`drawHouses` of `ui/houses.js`, called by `teamPlate`; `housesRect()` and `showRests()` of `ui/layout.js`; `LOOK.HOUSES`): `ui_house_rest` for each rest used, `ui_house_free` for each left (`CFG.REST_LIMIT`, `G.stats.playerRests`: the players' rests only), a code-drawn house without the pictures; shown in `play` and `pause`, never in a practice game; the computer HUD draws them under its chips the same way;
 - the 💋 button bottom-right (`kissBtnRect`, `CFG.PHONE_KISS_BTN`; the 🩹 `kitButton` takes its place while `canUseKit`);
 - the 👣 `tiptoeButton` left of it (`tiptoeBtnRect`, there even without 💋) with the mittens plate next to it;
-- touch hint, rest bars, the `kitHint` plate (above the rest bars) and the `heardHint` plate (above those) at the bottom left of those buttons;
+- touch hint, rest bars, the `kitHint` plate (above the rest bars) and the one notice plate above those (`drawNotice`: the first-meeting tip `meetTip`, else `heardHint`) at the bottom left of those buttons;
 - then the mini-map and the arrows.
 
 A plate, a disc and a text that stays the same on most frames (Dad's name, the chips, the timer, the gloves count, the kiss badge, the houses' plate) are copied from pictures (`platePicture`, `discPicture`, `fitText` / `labelFit` with `STABLE`: [Pictures of the 2D layer](look-art.md#pictures-of-the-2d-layer)), so a still frame writes no letters and builds no path; the layout, `hudRects`, `noteText` and `noteOverflow` run every frame all the same. The pop texts (`+2` over a head included) are pictures of (text, size, colour) copied at their place and fade; the glow of a helped kid is one radial gradient of the session (`glow` in `ui/draw.js`).
@@ -193,7 +193,7 @@ Plates are recorded in `hudRects` `{ id, x, y, w, h }`. `phoneTopBar()` / `teamR
 
 **Banner on a phone.** `heroScreenRect(l)` = the hero from the feet up to his name (`playerNameTag(l)`: the same name anchor, size and stroke `drawMarkers` draws, from `CFG.NAME_TAG`, plus `CFG.PHONE_BANNER.hero*`).
 
-- The banner goes into the vertical half without the hero: the top band under `phoneTopBar()`, or the bottom band above the touch hint / rest / `kitHint` / `heardHint` plates, scanning towards the middle in `PHONE_BANNER.scan` CSS px steps.
+- The banner goes into the vertical half without the hero: the top band under `phoneTopBar()`, or the bottom band above the touch hint / rest / `kitHint` / `heardHint` / `meetTip` plates, scanning towards the middle in `PHONE_BANNER.scan` CSS px steps.
 - It is centred in the widest free strip at that height, `LOOK.BTN.gap` from the mini-map, `hudRects`, buttons and the hero.
 - The full text is tried before `levelIntroShort` ("Park · 1: Our drawing") at each height; if nothing fits, no banner is shown (`banner.place.spot` = null, no `bannerRect`).
 - The spot is picked once (first drawn frame, `banner.place`) and only recomputed when the UI or canvas size changes. `bannerRect` = `{ x, y, w, h, text, size, short }`.
@@ -533,7 +533,7 @@ Without the picture `drawTutorialFallback(rect, [figure, ...icons])` draws a pap
 - **The step table** (`STEPS`): each row says `pose` (Dad stands), `hears`, `pushes`, `alert` (he never mishears), `botHugs`, `items` (`any` / `none` / `banana`), `enter`, `late`, `refill`, `target`, `done`. The other core modules ask it through `dadPose`, `dadMayPush`, `dadHears`, `hearChance`, `botMayHug`, `botBaits`, `itemRule`, `heartFloor`; none of them reads a step number. A standing Dad is `lessonStand` (`big.js`).
 - Rule overrides in every step: `bigSpeeds()` = Park 1's × `speedMult`; `pushRecover()` × `pushCooldownMult`; `updateDowned` keeps no timer and never sends anyone home; `randomFreePoint` / `spawnItem` stay on `reachable` cells; `updateStars` nothing.
 - **`updateTutorial(dt)`** (in `update` after `updateDowned`): both down for `bothDownStand` s → both stand at their spawns; a step ends when its `done()` holds, or (1–6) after `stepMax` s. A new step emits `hint { kind: "practice", step, done }`; with `done`, `fx.js` `cheerStep` shows "Super!" with a burst and a sound.
-- The words: `tutorialHintText()` (`L().tut.steps`) / `tutorialHintOn()`; drawn by **`hintPlate(id, text, x, bottom, w, size, min, pad)`** (`ui/hud.js`; the heard-hint plate, shared; `tutorialHintRect`). The touch swipe line is off (`swipeNoteOn`). HUD: `timerText()` → `tut.practice`; the corner Skip (desktop: right of the buttons; phone: a square ⏭ in the button row).
+- The words: `tutorialHintText()` (`L().tut.steps`) / `tutorialHintOn()`; drawn by **`hintPlate(id, text, { x, bottom, w, size, min, pad, picture })`** (`ui/hud.js`; the plate of the heard hint and the first-meeting tip too; `tutorialHintRect`). The touch swipe line is off (`swipeNoteOn`). HUD: `timerText()` → `tut.practice`; the corner Skip (desktop: right of the buttons; phone: a square ⏭ in the button row).
 - **Target and control cue** (`ui/lesson.js`): `drawLessonTarget` (before the HUD) draws the pulsing ring and the bouncing arrow at `G.tut.target`; `drawLessonCue` (after the HUD) adds an edge arrow when the target is not seen (`drawEdgeArrows`, kind `lesson`) and the cue of `ui.device` (`touch` / `keys` / `pad`; `input.js` `noteDevice`, a mouse says nothing): a finger at the stick zone or the 👣 / 💋 button, key caps, or the pad's stick / button. The cue of a step is `LOOK.LESSON_LOOK.steps[step - 1].cue` and hides while the kid does it. `ui.lessonMarks` records the frame.
 
 ### Rules page
@@ -544,6 +544,17 @@ Bottom row, on the right, both drawn with `homeButton`:
 
 - **Pictures**: `openPictures()` = `openScene("tutorial_pics", backToRules, { mark: false, skip: backToRules, back: true })`, the 16 pages A1…D4, `tutorialPages("pics")`; key V, pad X.
 - **Practice**: `openPractice()` = `openTutorial("story", null, PRACTICE_STEPS)`; Enter / Space / pad A.
+
+## First-meeting tips
+
+`tips.js`: a small plate with a picture and a few words (`I18N` `tips`) the first time a player of this device (`myHeroes()`: online, the kid's own) meets a thing. The game does not stop.
+
+- **Table** (`TIPS`, in this order when several are due): `mittens` (a player has a glove on), `boots`, `cloak`, `shield` (the effect runs), `find` (the level's hidden sticker is shown, `progress.finds` is empty, a player who can take it is within `TIP_LOOK.near` cells).
+- **State** `ui.meetTip` = `{ id, value, t, game }`. `tipsTick(dt)` (from `hintTick`, `play` only, so a pause holds its time) picks one and ages it; after `TIP_LOOK.time` s it sets `progress.seen.tip_<id>` and saves.
+- A tip waits while a "Dad heard you" plate runs; while a tip is up, that timer holds. The `kitHint` plate and "Found it!" (`busy()`) drop a running tip, as does another game: it is not marked and comes at the next meeting. No tip in the lesson (`G.tutorialGame`) or with `window.__bbNoTips`.
+- **Drawing:** `drawNotice(box, pic)` (`ui/hud.js`) draws the one plate of this place on desktop and phone (`noticeOn()`); `drawTipTarget` (`ui/lesson.js`) draws the lesson's ring and arrow at the sticker (`meetTipTarget()`). `ui.meetTipDrawn` records the frame.
+
+Numbers: `LOOK.TIP_LOOK` (`time`, `near`, `pic`, `phonePic`, `mark`).
 
 ## Errors and lifecycle
 

@@ -803,3 +803,4 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-126) The phone HUD label "Злость папы" at 640×360 has less than a 1.3 text margin with the CI font.
 - (SPEC-126) `tiptoeButton` in `ui/hud.js` can use `artOr` for its picture.
 - (SPEC-126) The angle between two points is written by hand in about 20 places of `src/core`; `angleFrom` could be the one helper in `util.js`.
+- (SPEC-127) The phone HUD's level and timer plate ("Ур. 1 0:00") overflows by a few pixels at text scale 1.3.
