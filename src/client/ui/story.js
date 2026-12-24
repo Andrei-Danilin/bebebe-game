@@ -17,7 +17,7 @@ import { btnWide, fitButton, homeButton, layoutRow } from "./btnlayout.js";
 import { circle, fillStroke, heartPath, regButton, rr } from "./draw.js";
 import { drawArtFit, emojiAt, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
 import { menuFrame } from "./menu.js";
-import { fitLine, label, lineAt, noteRows, noteText, noteUnfit, rowsAt, scaledW, shrinkFit, sideFit, storyMin, storyPx, titleRows, wordRows } from "./text.js";
+import { fitLine, label, lineAt, noteRows, noteText, noteUnfit, rowsAt, scaledW, shrinkFit, sideFit, storyMin, storyPx, wordRows } from "./text.js";
 import { cpx, minPx, px, textFont } from "./layout.js";
 
 // SPEC-032: значки правил «Как играть» — картинки по порядку RULE_ICONS (❤ 👀 🤝 ⏱ 🏠 🍌 👣); нет картинки — эмодзи
@@ -121,9 +121,9 @@ export function drawStory() {
 // лист обучения A (tutorial_a, все четыре клетки) в бумажной рамке, как картинки «Истории»; под правилами — управление (телефон —
 // только про палец). Нижний ряд: справа «Картинки» (страницы A1…C4) и «Тренировка» (только игры).
 // SPEC-074: the bottom row of a scene — «Пропустить» (or «◀ Назад» of the pictures viewer) at the left, «Дальше» at the right, each as wide as its words need (the row between them is free room: only the page dots live there);
-// noBack: the last page has no «Пропустить» (the tutorial's has on every page); grow: a margin for the card's longer word on wider fonts
-function sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, noBack, grow) {
-  const M = LOOK.MENU_LOOK, backText = viewer ? "◀ " + L().sceneBack : L().sceneSkip, sw = btnWide(bw, backText, "normal", B), nw = Math.min(X1 - X0 - sw - g, btnWide(bw, nextText, "main", B, grow));
+// noBack: the last page has no «Пропустить» (the tutorial's has on every page)
+function sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, noBack) {
+  const M = LOOK.MENU_LOOK, backText = viewer ? "◀ " + L().sceneBack : L().sceneSkip, sw = btnWide(bw, backText, "normal", B), nw = Math.min(X1 - X0 - sw - g, btnWide(bw, nextText, "main", B));
   fitButton(X1 - nw, by, nw, B, nextText, M.ok, sceneNext, "main").id = "scene:next";
   if (viewer) fitButton(X0, by, sw, B, backText, M.back, sceneBack, "normal").id = "scene:back";
   else if (!noBack) fitButton(X0, by, sw, B, backText, M.back, sceneSkip, "normal").id = "scene:skip";
@@ -251,49 +251,6 @@ function paperPicture(img, cr, pic, name) {
   tape(ix + R.tapeIn * k, iy + 2 * k, -0.7, k * 0.8); tape(ix + iw - R.tapeIn * k, iy + 2 * k, 0.7, k * 0.8);
   return { ix, iy, iw, ih, box: { x: ix - fr - 1.5 * k, y: iy - fr - 1.5 * k, w: iw + 2 * fr + 3 * k, h: ih + 2 * fr + 3 * k } };
 }
-// SPEC-033: карточка «Как играть» (после комикса на первом запуске): большое название, строка под ним, картинка howto_card (нет — клетка A1
-// tutorial_a; нет и её — запасная страница) в бумажной рамке. Телефон: картинка слева, текст справа по центру; компьютер: название и строка
-// сверху, картинка под ними. Кнопки («Учимся! ▶», «Пропустить») рисует drawScene.
-function drawIntroCard(area, pg, g, n) {
-  const M = LOOK.MENU_LOOK, S = M.scene, C = S.card, P = LOOK.STORY_PIC;
-  let img = art(pg.art), name = pg.art, cr = pg.crop || [0, 0, 1, 1];
-  if (!img) { img = art(pg.art2); name = pg.art2; cr = pg.crop2; }
-  const aspect = img ? (img.width * cr[2]) / (img.height * cr[3]) : 16 / 9;
-  const tSize = PHONE ? storyPx(C.phoneTitle) : C.title, tMin = PHONE ? minPx("title") : 24, lSize = PHONE ? storyPx(C.phoneLine) : C.line, lMin = storyMin(14);
-  const hOf = (b, lh) => b.rows.length * b.sz * lh;
-  let pic, cx, ty, tW, tb, lb, fit, share;
-  if (PHONE) {                                                // картинка слева, текст справа; не влез — картинка уже (как sideFit)
-    for (let p = C.phonePic; ; p = Math.max(P.min, p - P.step)) {
-      const pw = Math.min(area.w * p, area.h * aspect);
-      tW = area.w - pw - 2 * g;
-      tb = titleRows(pg.title, tSize, tMin, tW, C.titleLines); lb = noteRows(pg.text, lSize, lMin, tW, Infinity, { keep: true });
-      fit = tb.fit && lb.fit && hOf(tb, 1.2) + g + hOf(lb, 1.2) <= area.h + 0.01;
-      if (fit || p <= P.min) { pic = { x: area.x, y: area.y, w: pw, h: area.h }; share = pw / area.w; break; }
-    }
-    if (!fit) noteUnfit(pg.text, lb, tW, area.h - hOf(tb, 1.2) - g);
-    cx = pic.x + pic.w + 2 * g + tW / 2;
-    ty = area.y + Math.max(0, (area.h - hOf(tb, 1.2) - g - hOf(lb, 1.2)) / 2);
-  } else {                                                    // название и строка сверху, картинка не ниже STORY_PIC.minH высоты
-    tW = area.w; cx = area.x + area.w / 2; ty = area.y;
-    tb = titleRows(pg.title, tSize, tMin, tW, C.titleLines); lb = noteRows(pg.text, lSize, lMin, tW, S.lines, { keep: true });
-    const th = hOf(tb, 1.2) + g + hOf(lb, 1.2), maxH = area.h * (1 - P.minH) - g;
-    fit = tb.fit && lb.fit && th <= maxH + 0.01;
-    if (!fit) noteUnfit(pg.text, lb, tW, maxH - hOf(tb, 1.2) - g);
-    pic = { x: area.x, y: area.y + th + g, w: area.w, h: Math.max(area.h * P.minH, area.h - th - g) };
-    share = pic.h / area.h;
-  }
-  const lh = tb.sz * 1.2;
-  tb.rows.forEach((r, i) => label(r, cx, ty + lh * (i + 0.5), tb.sz, M.title, "center"));
-  ui.hudRects.push({ id: "scene:title", x: cx - tb.w / 2, y: ty, w: tb.w, h: hOf(tb, 1.2), text: pg.title, rows: tb.rows.slice(), size: tb.sz });
-  rowsAt("scene:caption", lb, cx, ty + hOf(tb, 1.2) + g, M.ink, 800, pg.text);
-  if (PHONE) { noteText("title", tb.sz); noteText("story", lb.sz); }
-  let picBox = pic, panel = null, pieces = null;
-  if (img) { const r = paperPicture(img, cr, pic, name); panel = { x: r.ix, y: r.iy, w: r.iw, h: r.ih }; picBox = r.box; }
-  else if (pg.fallback) pieces = drawTutorialFallback(pic, pg.fallback);
-  else storyPlaceholder(pic, false, false);
-  ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: img ? "image" : pieces ? "fallback" : "placeholder", artName: img ? name : null,
-    caption: pg.text, title: pg.title, crop: img && name === pg.art2 ? pg.crop2 : null, bubble: null, panel, pieces, picBox, fit, picShare: share };
-}
 // the thank-you card after the ending: the cupcake, «Спасибо, что играли!», and SPEC-056's «Кто сделал игру» — its title, the idea and the story, who made the game — one under another, centred in `area`
 function drawThanks(area, g, n) {
   const M = LOOK.MENU_LOOK, S = M.scene, cx = area.x + area.w / 2, cs = area.h * S.cupcake, cy = area.y + cs / 2;
@@ -318,14 +275,11 @@ export function drawScene() {
   const by = Y1 - B, bw = PHONE ? Math.min((X1 - X0) * 0.36, Math.max(B * 2.8, cpx(150))) : S.btnW;
   const viewer = ui.storyScene.back;                           // SPEC-032: листалка «Картинки» — «◀ Назад» вместо «Пропустить»
   const goOn = !!ui.storyScene.skip && !viewer && ui.storyScene.id !== TUTORIAL_SCENES.at(-1);   // SPEC-029: лист обучения — и на последней «Дальше» (дальше тренировка)
-  const nextText = pg.card ? L().tut.introGo + " ▶" : last && !goOn ? (before ? "▶ " + L().play : L().ok) : L().sceneNext + " ▶";   // SPEC-033: карточка «Как играть» — «Учимся! ▶»
-  // SPEC-033 (CI): «Учимся! ▶» длиннее «Дальше ▶» — кнопка берёт нужную ширину (надпись × card.btnGrow на запас под более широкие шрифты CI), но не
-  // налезает на «Пропустить» (промежуток g); остальные страницы — как были
-  sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, !viewer && last && n > 1 && !ui.storyScene.skip, pg.card ? S.card.btnGrow : 1);
+  const nextText = last && !goOn ? (before ? "▶ " + L().play : L().ok) : L().sceneNext + " ▶";
+  sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, !viewer && last && n > 1 && !ui.storyScene.skip);
   if (n > 1) pageDots({ n, cur: ui.storyScene.page, cx: (X0 + X1) / 2, cy: by + B / 2, colourOf: i => (i === ui.storyScene.page ? M.title : M.panel) });
   const area = { x: X0, y: Y0, w: X1 - X0, h: by - g - Y0 };
   if (pg.thanks) { drawThanks(area, g, n); return; }          // «Спасибо, что играли!», кто сделал, пирожное (как в конце истории)
-  if (pg.card) { drawIntroCard(area, pg, g, n); return; }    // SPEC-033: карточка «Как играть» после комикса
   const img = art(pg.art), cr = pg.crop || [0, 0, 1, 1];
   const aspect = img ? (img.width * cr[2]) / (img.height * cr[3]) : 16 / 9;
   // SPEC-031: подпись меряется первой (кегль × масштаб экрана, мельче до самого мелкого), картинка — на остальном месте

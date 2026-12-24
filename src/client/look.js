@@ -307,9 +307,7 @@ export const LOOK = {
       phonePic: 0.6, btnW: 220, thanks: 46, phoneThanks: 30, credits: 24, phoneCredits: 16, creditsGap: 0.5, thanksMin: 20, creditsMin: 14, cupcake: 0.34,
       bubbles: [[255 / 1024, 28 / 765, 177 / 1024, 87 / 765, 270 / 1024, 136 / 765], [785 / 1024, 43 / 765, 155 / 1024, 87 / 765, 867 / 1024, 150 / 765],
         [132 / 1024, 412 / 765, 113 / 1024, 78 / 765, 241 / 1024, 502 / 765], [633 / 1024, 396 / 765, 176 / 1024, 84 / 765, 664 / 1024, 516 / 765]],
-      bubbleIn: [0.92, 0.86], bubbleLines: 3, bubbleLh: 1.15, bubbleScale: 0.75, bubbleInk: "#1b1b1b",
-      // SPEC-033 (придумал Claude): карточка «Как играть» после комикса — кегли (desk / phone), btnGrow — запас ширины «Учимся!» на широкие шрифты (CI ~ ×1.15)
-      card: { title: 52, phoneTitle: 30, line: 26, phoneLine: 18, titleLines: 2, phonePic: 0.58, btnGrow: 1.15 } },
+      bubbleIn: [0.92, 0.86], bubbleLines: 3, bubbleLh: 1.15, bubbleScale: 0.75, bubbleInk: "#1b1b1b" },
     // SPEC-033 / 032 / 074 (придумал Claude): picBig — доля ширины под клетку 1; rules — «Как играть»: share — доля ширины под правила, icon* — значок × кегль, frame* — рамка листа A;
     // rulesBtnMax — самая широкая кнопка «Как играть» верхней строки истории (доля строки)
     story: { rulesBtnMax: 0.44, pic: 0.47, picBig: 0.6, text: 22, phoneText: 18, rule: 17, phoneRule: 15, dot: 6, dotPic: [3.6, 2.8], paper: "#fffdf5", pencil: "#94a3b8", heart: "#f9a8d4", backW: 170,

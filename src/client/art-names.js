@@ -3,9 +3,9 @@
 // art:start
 export const ART_NAMES = [
   "main_tile", "menu_bg", "map_bg_park", "map_bg_field", "map_bg_city", "map_bg_school", "map_bg_beach",
-  "map_bg_winter", "story_start", "tutorial_a", "howto_card", "tutorial_b", "tutorial_c", "tutorial_d", "lose_scene",
-  "story_park", "story_field", "story_city", "story_school", "story_beach", "story_winter", "story_end", "story_win",
-  "logo", "icon_shield", "icon_bandaid", "icon_cupcake", "icon_angry_heart", "icon_pause", "icon_sound", "btn_green",
+  "map_bg_winter", "story_start", "tutorial_a", "tutorial_b", "tutorial_c", "tutorial_d", "lose_scene", "story_park",
+  "story_field", "story_city", "story_school", "story_beach", "story_winter", "story_end", "story_win", "logo",
+  "icon_shield", "icon_bandaid", "icon_cupcake", "icon_angry_heart", "icon_pause", "icon_sound", "btn_green",
   "btn_pink", "btn_orange", "btn_grey", "round_play", "round_pause", "round_sound", "round_restart",
   "cloud_heart_full", "cloud_heart_half", "cloud_heart_fading", "cloud_heart_empty", "coin_badge", "ribbon_star",
   "btn_purple", "btn_blue", "house_messy", "house_kids", "house_park_kids", "house_field_kids", "house_city_kids",

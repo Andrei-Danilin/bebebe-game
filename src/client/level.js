@@ -22,7 +22,7 @@ import { mode, ui } from "./state.js";
 import { camSnap } from "./three/camera.js";
 import { rebuild3D } from "./three/characters.js";
 import { applyPendingTier } from "./three/tier.js";
-import { practiceStep } from "./tutorial-data.js";
+import { lessonDue } from "./tutorial-data.js";
 
 // a kiss or a kit needs the play screen too (pause: the client does not step the game, and the buttons do nothing)
 export const canKitNow = l => mode === "play" && canUseKit(l);
@@ -61,7 +61,7 @@ const looksFor = (n, practice = G.tutorialGame) => ({ players: [playLook("p1"), 
 // the slots of a local game — n players p1…pn (look, glove, upgrades from the saves), the bots with their looks,
 // the Big One (a bot) in the wardrobe's look; the shared stock of local play (one pool for p1/p2)
 function localSlots(n) {
-  const looks = looksFor(n, practiceStep);
+  const looks = looksFor(n, lessonDue);
   return [...Array.from({ length: n }, (_, i) => ({ slot: slotName(i), kind: "player", look: looks.players[i], glove: progress.equip[i] ?? "none", upgrades: progress.upgrades })),
     ...looks.bots.map((look, bi) => ({ slot: "bot" + (bi + 1), kind: "bot", look })), { slot: "big", kind: "bot", skin: looks.big }];
 }
@@ -77,7 +77,7 @@ function buildLocal(n, playable) {
   ui.secrets = newSecretsView();     // the jokes that last (cone, cap, poses) start from nothing with every game
   const keep = Object.fromEntries(KEEP.map(k => [k, G[k]]));
   setLastReward(null);
-  useGame(createGame({ world: G.world, n: G.level, mode: "local", slots: localSlots(n), stock: localStock(), finds: ownedFindIds(), practice: practiceStep, replay: !!worldProgress(G.world)?.won?.[G.level], rng: playable ? localRng : { s: localRng.s, draws: 0 }, keep }));
+  useGame(createGame({ world: G.world, n: G.level, mode: "local", slots: localSlots(n), stock: localStock(), finds: ownedFindIds(), practice: lessonDue, replay: !!worldProgress(G.world)?.won?.[G.level], rng: playable ? localRng : { s: localRng.s, draws: 0 }, keep }));
 }
 // a new game of the menus' world and level (G.world, G.level): one kid on a phone, looks from the wardrobe; texts, particles, shake and
 // sticks from nothing. resetWorld — the menus' showcase, playWorld — a game to play

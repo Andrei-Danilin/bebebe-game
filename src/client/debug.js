@@ -14,7 +14,7 @@ import { clearLevelCache } from "../core/level/load.js";
 import { levelReport } from "../core/level/report.js";
 import { bigMood, bossFor } from "../core/mood.js";
 import { bigCalm } from "../core/vision.js";
-import { tutorialMapRect } from "../core/practice.js";
+import { tutorialMapRect } from "../core/practice-map.js";
 import { bonusUnlocked, fastTarget, loadProgress, worldComplete } from "../core/progress-rules.js";
 import { spawnItem, spawnStar } from "../core/rules.js";
 import { clamp, setStrictRng, strictRng } from "../core/util.js";
@@ -74,7 +74,7 @@ import { camera, LITTLE_SCALE } from "./three/setup.js";
 import { THEMES } from "./three/themes.js";
 import { askTutorialResume } from "./resume.js";
 import { openFirstTutorial, openPictures, openPractice, openTutorial, tutorialSkip } from "./tutorial.js";
-import { FIRST_STEPS, firstTutorial, tutorial, TUTORIAL_STEPS, tutorialArtNames, tutorialPages, tutorialStep } from "./tutorial-data.js";
+import { firstTutorial, tutorial, TUTORIAL_STEPS, tutorialArtNames, tutorialPages, tutorialStep } from "./tutorial-data.js";
 import { shopCards } from "./ui/character/items.js";
 import { clothesCount } from "./ui/character/progress.js";
 import { backInfo } from "./back.js";
@@ -184,8 +184,8 @@ export function installDebug() {
     SCENE_IDS, openScene, sceneNext, sceneSkip, scenePages, bigMood,
     // SPEC-029: обучение — шаги, идёт ли ({ step, page — страница листа, game — 1 / 2 в тренировке, иначе 0, back } или null), начать
     // (back «map» / «story», с шага from), пропустить; firstTutorial(p) — откроется ли само после комикса (чистая)
-    TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s.startsWith("game") ? Number(s.slice(4)) : 0, hint: G.tutorialGame ? G.tut.step : 0, back: tutorial.back }; },
-    FIRST_STEPS, openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032: «Картинки» и «Тренировка» на «Как играть»
+    TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s === "game1" ? 1 : 0, hint: G.tutorialGame ? G.tut.step : 0, back: tutorial.back }; },
+    openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032: «Картинки» и «Тренировка» на «Как играть»
     // SPEC-029: клетки поляны тренировок { x, y, w, h }; подпись времени в HUD; подсказка тренировки этого кадра (плашка) или null
     get tutorialMapRect() { return tutorialMapRect(); }, timerText, get tutorialHint() { return ui.tutorialHintRect && { ...ui.tutorialHintRect, rows: [...ui.tutorialHintRect.rows] }; }, winTitle, get pushWaves() { return ui.waves.map(w => ({ ...w })); }, get scene() { return ui.storyScene && { id: ui.storyScene.id, page: ui.storyScene.page, pages: scenePageCount() }; },
     get bigTag() { return ui.bigTag && { ...ui.bigTag, blocks: ui.bigTag.blocks.map(b => ({ ...b })) }; }, get sceneInfo() { return ui.sceneInfo && { ...ui.sceneInfo }; }, drawNow() { drawUI(ui.T); }, bossFor,   // SPEC-031: drawNow — нарисовать слой интерфейса сейчас (тест раскладки рисует много экранов за один evaluate)

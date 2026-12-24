@@ -100,7 +100,7 @@ export const RULE_ICONS = ["❤", "👀", "🤝", "⏱", "🏠", "🍌", "👣"]
 export const SCENE_IDS = Object.freeze(["intro", ...Object.keys(BOSSES).map(w => "boss_" + w), ...BONUS_WORLDS.map(w => "bonus_" + w), "ending"]);
 // SPEC-029: страницы обучения — тоже заставки (тот же экран), но не глава истории и не отмечаются в progress.seen по отдельности;
 // в seen — одно «tutorial»: обучение закончили или пропустили
-export const TUTORIAL_SCENES = Object.freeze(["tutorial_intro", "tutorial_a", "tutorial_b", "tutorial_c", "tutorial_d", "tutorial_pics", "tutorial_ready"]);   // SPEC-032: tutorial_pics — «Картинки» (A1…D4); SPEC-033: tutorial_intro — карточка «Как играть» после комикса (последняя — tutorial_ready)
+export const TUTORIAL_SCENES = Object.freeze(["tutorial_pics", "tutorial_ready"]);   // SPEC-032: tutorial_pics — «Картинки» (A1…D4); SPEC-126: tutorial_ready — the page after the lesson (the last one)
 // SPEC-042: trick_<world> — the "New here!" card of that world has been shown
 const TRICK_SEEN_IDS = Object.freeze(WORLDS.map(w => "trick_" + w));
 // SPEC-049: seen.tutorialPending — the first-launch tutorial was left before its end: the step it stopped at (one of TUTORIAL_STOPS, a string) — absent when there is none. Stops are only ever added (a save with a stop this build does not know loads without one).

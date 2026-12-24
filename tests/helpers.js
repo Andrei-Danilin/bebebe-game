@@ -448,4 +448,14 @@ async function playContest(page, spec) {
     Object.assign(g.stats, { hugs: sum(hugs, () => true), playerHugs: sum(hugs, player), playerRescues: sum(rescues, player), lastHugs: last !== null && player(ls[last]) ? 1 : 0 });
   }, spec);
 }
-module.exports = { partsFit, playContest, fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, holdMapArt, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, waitWinKeys, nextDraw, step, setupHug, softly, sharedPage, resetGame, reloadGame, titleSeed, HTTP_BASE, ROOT };
+// the lesson is won the normal way: its steps run out by their time (stepMax), then the player hugs Dad's last heart from behind
+async function winLesson(page) {
+  await page.evaluate(() => {
+    const b = window.__bb, big = b.big, l = b.littles[0];
+    for (let i = 0; i < 6 && b.game.tut.step < 7; i++) { b.game.tut.t = b.CFG.TUTORIAL.stepMax; b.update(1 / 60); }
+    Object.assign(big, { hp: 1, state: "look", timer: 999, stun: 0, hugCd: 0, noPush: 0, slip: 0, pushCd: 0, blush: 0, dir: 0 });
+    Object.assign(l, { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: big.x - 34, y: big.y });
+  });
+  await step(page, 6);
+}
+module.exports = { winLesson, partsFit, playContest, fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, holdMapArt, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, waitWinKeys, nextDraw, step, setupHug, softly, sharedPage, resetGame, reloadGame, titleSeed, HTTP_BASE, ROOT };

@@ -64,29 +64,6 @@ test("SPEC-052: the online icon sheet gives its 10 sprites (top two rows; the du
   expect(await sharp(path.join(ASSETS, "ui_reconnect.webp")).metadata().then(m => m.hasAlpha), "keyed to transparency").toBe(true);
 });
 
-// SPEC-033 AC 2: the How to play card picture (art/36) is a paper picture cropped above its row of colour swatches
-test("SPEC-033: howto_card is the cropped art/36 on paper (the swatches are cut off) @fast", async () => {
-  const s = manifest.sources.find(q => q.src === "36_howto_card.webp");
-  expect([s?.mode, s?.size, s?.name], "36_howto_card.webp").toEqual(["paper", "background", "howto_card"]);
-  expect(s.crop, "keeps the top 735 px of the 1200×896 source").toEqual([0, 0, 1200, 735]);
-  const src = await sharp(path.join(ROOT, "art", "36_howto_card.webp")).metadata();
-  expect([src.width, src.height], "the source is untouched").toEqual([1200, 896]);
-  const m = await sharp(path.join(ASSETS, "howto_card.webp")).metadata();
-  expect([m.width, m.height], "the cropped picture").toEqual([1200, 735]);
-});
-// SPEC-049 AC 5: the crop line cut an arrow drawn at the bottom left (x 65–93, y 710–752): its lower half was a stray fragment on the card.
-// The crop and the size are the same (the picture is no smaller); the spot is painted with the paper around it (erase), the ruled line and the margin stay.
-test("SPEC-049: howto_card has no arrow fragment at its bottom left, the crop and size are unchanged @fast", async () => {
-  const s = manifest.sources.find(q => q.src === "36_howto_card.webp");
-  expect(s.crop, "the crop is as before").toEqual([0, 0, 1200, 735]);
-  expect(s.erase, "the spot is erased").toEqual([[79, 724, 21]]);
-  const { data, info } = await sharp(path.join(ASSETS, "howto_card.webp")).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const dark = (x0, y0, x1, y1) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * info.width + x) * 3; if (data[i] + data[i + 1] + data[i + 2] < 3 * 130) n++; } return n; };
-  expect(dark(62, 708, 98, 735), "no dark ink where the arrow was").toBe(0);
-  expect(dark(0, 40, 1200, 700), "the rest of the picture still has its drawing").toBeGreaterThan(20000);
-  expect(dark(130, 640, 330, 700), "the spiral beside it is untouched").toBeGreaterThan(300);
-});
-
 // SPEC-050 AC 3: the six boss / bonus story pictures are made from the redrawn art (the world houses); same names, no crop, the background size class; `10_end` and `11_win` are unchanged
 test("SPEC-050: story_park, _field, _city, _school, _beach and _winter are the redrawn art/9_1…9_4, 26_1, 26_2; story_end and story_win are as they were @fast", async () => {
   const pairs = [["9_1_boss_park", "story_park"], ["9_2_boss_field", "story_field"], ["9_3_boss_city", "story_city"], ["9_4_boss_school", "story_school"], ["26_1_bonus_beach", "story_beach"], ["26_2_bonus_winter", "story_winter"], ["10_end", "story_end"], ["11_win", "story_win"]];
@@ -249,8 +226,8 @@ test("SPEC-121: the field's bag and the snake in it are keyed whole, the handle 
 
 test("the pipeline is deterministic (two runs → identical files)", async () => {
   // a sample covering every mode in use: whole (logo), sheet with merge + erase + circle crop, rekey, paper (+ erase)
-  // (SPEC-029: 30_items replaces the paper boxes of v1/staff; 31_tutorial_a — erase on a paper picture; SPEC-033: 36_howto_card — crop)
-  const only = ["19_logo.webp", "25_phone_controls.webp", "20_levelmap_parts.webp", "30_items.webp", "31_tutorial_a.webp", "36_howto_card.webp", "14_interface.webp"];
+  // (SPEC-029: 30_items replaces the paper boxes of v1/staff; 31_tutorial_a — erase on a paper picture)
+  const only = ["19_logo.webp", "25_phone_controls.webp", "20_levelmap_parts.webp", "30_items.webp", "31_tutorial_a.webp", "14_interface.webp"];
   const dirs = [0, 1].map(i => fs.mkdtempSync(path.join(os.tmpdir(), `bb-assets-${i}-`)));
   try {
     const rows = [];

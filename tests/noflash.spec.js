@@ -3,12 +3,12 @@
 // the same padding on both sides and Dad's name tag stays off the team chips. The transition tests run on a phone viewport with an empty cache, a 4x CPU slowdown
 // (CDP Emulation.setCPUThrottlingRate) and a slow network (each big picture waits SLOW_MS), with the game's frame recorder (__bb.recordFrames / __bb.frameLog).
 const { test, expect } = require("./pw");
-const { openGame, frames, step } = require("./helpers");
+const { openGame, frames, winLesson } = require("./helpers");
 
 const PHONE = { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true };
 const SLOW_MS = 250;                                  // under LOOK.ART_WAIT (600 ms): every picture is reachable within the wait
 // the big (lazy) pictures: the sheets, the story comics, the tip sheets, the map pages, the houses of the level card and the tip's icons
-const BIG = /\/assets\/(tutorial_|howto_card|story_|tips_|map_bg_|house_|ui_(puddle|sprinkler|truck|bell|wave|snowprints)|item_(football|paperplane|watermelon|snowball))[a-z_]*\.webp$/;
+const BIG = /\/assets\/(tutorial_|story_|tips_|map_bg_|house_|ui_(puddle|sprinkler|truck|bell|wave|snowprints)|item_(football|paperplane|watermelon|snowball))[a-z_]*\.webp$/;
 
 // a slow network for the big pictures (delay, then the file) — set before the page opens
 async function slowNet(page, ms = SLOW_MS) {
@@ -26,14 +26,9 @@ const settle = page => page.evaluate(async () => {
   for (let i = 0; i < 4; i++) await raf();
 });
 const press = async (page, key) => { await page.keyboard.press(key); await settle(page); };
-// the practice game is won the normal way (as tutorial.spec.js does)
+// the lesson is won (helpers.js), the "ready" page opens and settles
 async function winPractice(page) {
-  await page.evaluate(() => {
-    const b = window.__bb, big = b.big, l = b.littles[0];
-    Object.assign(big, { hp: 1, state: "look", timer: 999, stun: 0, hugCd: 0, noPush: 0, slip: 0, pushCd: 0, blush: 0, dir: 0 });
-    Object.assign(l, { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: big.x - 34, y: big.y });
-  });
-  await step(page, 6);
+  await winLesson(page);
   await page.waitForFunction(() => window.__bb.mode === "scene", null, { timeout: 15000 });
   await settle(page);
 }
@@ -58,21 +53,12 @@ test.describe("phone 667×375, empty cache, 4× CPU, slow network", () => {
     await page.evaluate(() => window.__bb.recordFrames(true));
     await page.waitForFunction(() => window.__bb.mode === "scene", null, { timeout: 30000 });   // the intro comic opens by itself
     await settle(page);
-    for (let i = 0; i < 4; i++) await press(page, "Enter");             // How it began: four panels → the How to play card
-    await press(page, "Enter");                                          // Let's learn! → page A
-    for (let i = 0; i < 4; i++) await press(page, "Enter");             // A1…A4 → practice game 1
-    await winPractice(page);                                             // → page B
-    for (let i = 0; i < 4; i++) await press(page, "Enter");             // B1…B4 → page C (the power-ups page → the kisses page)
-    for (let i = 0; i < 4; i++) await press(page, "Enter");             // C1…C4 → page D
-    for (let i = 0; i < 4; i++) await press(page, "Enter");             // D1…D4 → practice game 2
+    for (let i = 0; i < 4; i++) await press(page, "Enter");             // How it began: four panels → the lesson
     await winPractice(page);                                             // → the last page
     await press(page, "Enter");                                          // → the map
     const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
     expect(missingFrames(log), "frames drawn without a listed picture while it could be had within the wait").toEqual([]);
-    const want = ["scene:intro:0", "scene:intro:1", "scene:intro:2", "scene:intro:3", "scene:tutorial_intro:0",
-      ...[0, 1, 2, 3].map(i => `scene:tutorial_a:${i}`), "play", ...[0, 1, 2, 3].map(i => `scene:tutorial_b:${i}`), ...[0, 1, 2, 3].map(i => `scene:tutorial_c:${i}`),
-      ...[0, 1, 2, 3].map(i => `scene:tutorial_d:${i}`),
-      "play", "scene:tutorial_ready:0", "map"];
+    const want = ["scene:intro:0", "scene:intro:1", "scene:intro:2", "scene:intro:3", "play", "scene:tutorial_ready:0", "map"];
     const got = changes(log), at = got.indexOf("scene:intro:0");
     expect(got.slice(at), "the screens, each shown once, in order — no third screen between two").toEqual(want);
     expect(errors).toEqual([]);
@@ -122,26 +108,23 @@ test.describe("the tip card after Play", () => {
 test.describe("a picture that is slow, late or gone", () => {
   test.use(PHONE);
 
-  test("a failed picture never blocks: howto_card 404 shows the card with its fallback within ART_WAIT", async ({ page }) => {
-    await page.route(/\/assets\/howto_card\.webp$/, route => route.fulfill({ status: 404, body: "" }));
+  test("a failed picture never blocks: tutorial_a 404 shows the Pictures page with its fallback within ART_WAIT", async ({ page }) => {
+    await page.route(/\/assets\/tutorial_a\.webp$/, route => route.fulfill({ status: 404, body: "" }));
     const errors = await openGame(page, { query: "?phone=1", quality: "low" });
     const r = await page.evaluate(async () => {
       const b = window.__bb, wait = b.CFG.ART_WAIT * 1000;
       b.recordFrames(true);
       const t0 = performance.now();
-      b.openFirstTutorial();
-      for (let i = 0; i < 400 && !b.frameLog.some(f => f.screen === "scene:tutorial_intro:0" && !f.held); i++) await new Promise(r => requestAnimationFrame(r));
-      const log = b.frameLog, f = log.find(q => q.screen === "scene:tutorial_intro:0" && !q.held);
+      b.openPictures();
+      for (let i = 0; i < 400 && !b.frameLog.some(f => f.screen === "scene:tutorial_pics:0" && !f.held); i++) await new Promise(r => requestAnimationFrame(r));
+      const log = b.frameLog, f = log.find(q => q.screen === "scene:tutorial_pics:0" && !q.held);
       return { ms: f ? f.t - t0 : null, wait, f, art: b.sceneInfo && b.sceneInfo.art, artName: b.sceneInfo && b.sceneInfo.artName, gap: Math.max(...log.slice(1).map((q, i) => q.t - log[i].t)) };
     });
     expect(r.f, "the card was drawn").toBeTruthy();
     expect(r.ms, `shown ${r.ms} ms after the change`).toBeLessThanOrEqual(r.wait + 2 * r.gap + 200);   // (+ the frames: a software-GL frame can take a second)
     expect(r.f.missing, "a failed picture is not missing: the screen has its fallback").toEqual([]);
-    // without howto_card the card draws the A1 cell of tutorial_a (SPEC-033 AC 2): an "image" once that sheet is in (a fast runner), else the code-drawn fallback
-    expect(["fallback", "placeholder", "image"]).toContain(r.art);
-    expect(r.artName, "never the failed picture").not.toBe("howto_card");
-    if (r.art === "image") expect(r.artName).toBe("tutorial_a");
-    expect(errors.filter(e => !/howto_card|Failed to load resource|404/.test(e))).toEqual([]);
+    expect(["fallback", "placeholder"]).toContain(r.art);
+    expect(errors.filter(e => !/tutorial_a|Failed to load resource|404/.test(e))).toEqual([]);
   });
 
   test("a picture later than ART_WAIT: the new screen shows with its fallback at ART_WAIT, then the picture fades in over ART_FADE (never a hard pop)", async ({ page }) => {
@@ -151,14 +134,14 @@ test.describe("a picture that is slow, late or gone", () => {
       const b = window.__bb, wait = b.CFG.ART_WAIT * 1000;
       b.recordFrames(true);
       const t0 = performance.now();
-      b.openFirstTutorial();
-      // (until howto_card is in and faded in: sceneInfo.art is "image" already when the A1 cell of tutorial_a, the card's fallback, arrives first; by time: software frames can be slow)
-      const done = () => { const l = b.frameLog.at(-1); return b.sceneInfo && b.sceneInfo.art === "image" && !l.held && l.screen === "scene:tutorial_intro:0" && l.missing.length === 0 && l.fade === 1; };
+      b.openPictures();
+      // (until the sheet is in and faded in; by time: software frames can be slow)
+      const done = () => { const l = b.frameLog.at(-1); return b.sceneInfo && b.sceneInfo.art === "image" && !l.held && l.screen === "scene:tutorial_pics:0" && l.missing.length === 0 && l.fade === 1; };
       for (const t1 = performance.now(); performance.now() - t1 < 30000 && !done();) await new Promise(r => requestAnimationFrame(r));
       const log = b.frameLog;
       return { wait, fade: b.CFG.ART_FADE * 1000, t0, log, art: b.sceneInfo && b.sceneInfo.art, gap: Math.max(...log.slice(1).map((q, i) => q.t - log[i].t)) };
     });
-    const first = shownAt(r.log, "scene:tutorial_intro:0");
+    const first = shownAt(r.log, "scene:tutorial_pics:0");
     expect(first, "the card was drawn").toBeTruthy();
     // (a frame has to fall into the wait to see the picture missing: when software frames are longer than the wait, none does)
     if (r.gap < r.wait) expect(first.late, "drawn when the wait ran out, with the picture missing").toBe(true);
@@ -168,7 +151,7 @@ test.describe("a picture that is slow, late or gone", () => {
     expect(first.t - from).toBeLessThanOrEqual(r.wait + 2 * r.gap + 200);   // (+ the frames: a software-GL frame can take a second)
     expect(r.log.filter(f => f.held).length, "the old screen stayed on meanwhile").toBeGreaterThan(0);
     expect(r.art, "the picture came").toBe("image");
-    const fades = r.log.filter(f => !f.held && f.screen === "scene:tutorial_intro:0" && f.missing.length === 0).map(f => f.fade);
+    const fades = r.log.filter(f => !f.held && f.screen === "scene:tutorial_pics:0" && f.missing.length === 0).map(f => f.fade);
     // (a frame between nothing and full needs frames shorter than the fade: a software-GL frame on CI can take longer than ART_FADE, then no frame can fall inside it)
     if (r.gap <= r.fade) expect(fades.some(f => f > 0 && f < 1), `a frame between nothing and full (${fades.join()})`).toBe(true);
     expect(fades, "it only grows").toEqual([...fades].sort((a, b) => a - b));
@@ -180,10 +163,10 @@ test.describe("a picture that is slow, late or gone", () => {
     await page.route(/\/assets\/tutorial_c\.webp$/, async route => { await new Promise(r => setTimeout(r, 3000)); await route.continue(); });   // the wait (ART_WAIT, set to 5 s below) ends when it arrives: the test does not depend on a 600 ms window on a loaded runner
     const errors = await openGame(page, { query: "?phone=1", quality: "low" });
     await page.evaluate(() => { window.__bb.CFG.ART_WAIT = 5; });
-    await page.evaluate(() => { const b = window.__bb; b.openTutorial("map", "b"); for (let i = 0; i < 3; i++) b.sceneNext(); });   // B4 (the sheet of C is on its way)
+    await page.evaluate(() => { const b = window.__bb; b.openPictures(); for (let i = 0; i < 7; i++) b.sceneNext(); });   // B4 (the sheet of C is on its way)
     await page.waitForFunction(() => window.__bb.sceneInfo && window.__bb.sceneInfo.art === "image" && window.__bb.artInfo.holding === false, null, { timeout: 30000 });   // B4 is drawn (not frames(): it would wait for C's slow sheet too)
     const page0 = await page.evaluate(() => window.__bb.scene);
-    expect([page0.id, page0.page]).toEqual(["tutorial_b", 3]);
+    expect([page0.id, page0.page]).toEqual(["tutorial_pics", 7]);
     await tap(page, "scene:next");                                     // → C1: the sheet is not in, the wait starts
     await page.waitForFunction(() => window.__bb.artInfo.holding, null, { timeout: 30000, polling: 20 });
     await tap(page, "scene:next");                                     // the double tap: goes to nothing
@@ -191,9 +174,9 @@ test.describe("a picture that is slow, late or gone", () => {
     await page.keyboard.press("Space");
     await settle(page);
     const s = await page.evaluate(() => ({ scene: window.__bb.scene, art: window.__bb.sceneInfo.art }));
-    expect([s.scene.id, s.scene.page], "still on the first page of C").toEqual(["tutorial_c", 0]);
+    expect([s.scene.id, s.scene.page], "still on the first page of C").toEqual(["tutorial_pics", 8]);
     await press(page, "Enter");                                        // a press after the change goes on as usual
-    expect(await page.evaluate(() => window.__bb.scene.page)).toBe(1);
+    expect(await page.evaluate(() => window.__bb.scene.page)).toBe(9);
     await page.evaluate(() => { window.__bb.CFG.ART_WAIT = 0.6; });   // restored
     expect(errors).toEqual([]);
   });
@@ -311,25 +294,23 @@ const nextMissing = page => page.evaluate(() => { const b = window.__bb; return 
 test.describe("prefetch one step ahead", () => {
   test.use(PHONE);
 
-  test("the tutorial: card, A, practice, B, C each open in one clean change, their pictures asked for a screen before", async ({ page }) => {
+  test("Pictures A to C and the lesson's ready page each open in one clean change, their pictures asked for a screen before", async ({ page }) => {
     test.setTimeout(120_000);
     await slowNet(page, 1000);
     const errors = await openGame(page, { query: "?phone=1", quality: "low" });
-    await page.evaluate(() => window.__bb.openFirstTutorial());          // the How to play card: it waits for its own picture (not recorded)
+    await page.evaluate(() => window.__bb.openPictures());                // A1: it waits for its own sheet (not recorded)
     await settle(page);
-    expect(await nextMissing(page), "on the card page A is already in").toEqual([]);
-    await page.evaluate(() => window.__bb.recordFrames(true));
-    await press(page, "Enter");                                           // A1
     expect(await nextMissing(page), "on A1 the next sheet is already in").toEqual([]);
-    for (let i = 0; i < 3; i++) await press(page, "Enter");              // A2..A4
-    await press(page, "Enter");                                           // practice game 1
-    await winPractice(page);                                              // B1 (its sheet came while A and the game were on)
+    await page.evaluate(() => window.__bb.recordFrames(true));
+    for (let i = 0; i < 8; i++) await press(page, "Enter");              // A2..C1
     expect(await nextMissing(page)).toEqual([]);
-    for (let i = 0; i < 3; i++) await press(page, "Enter");              // B2..B4
-    await press(page, "Enter");                                           // C1
+    await page.evaluate(() => { window.__bb.openFirstTutorial(); });     // the lesson
+    await settle(page);
+    expect(await nextMissing(page), "in the lesson the ready page's picture is asked for").toEqual([]);
+    await winPractice(page);                                             // the ready page
     const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
     expect(noWait(log), "no wait, no late or missing picture").toEqual([]);
-    expect(changes(log).filter(s => s.startsWith("scene:tutorial_") && !s.startsWith("scene:tutorial_intro")).length, "the pages were shown (A1-A4, B1-B4, C1)").toBe(4 + 4 + 1);
+    expect(changes(log).filter(s => s.startsWith("scene:tutorial_")).length, "the pages were shown (A2 to C1, ready)").toBe(8 + 1);
     expect(errors).toEqual([]);
   });
 
@@ -391,7 +372,7 @@ test.describe("the list of a screen covers what it draws", () => {
       for (const c of b.STORY) out.push(["story", c.id]);
       out.push(["rules", ""]);
       for (const id of b.SCENE_IDS) out.push(["scene", id]);
-      for (const s of ["intro", ...b.TUTORIAL_STEPS.filter(st => !st.startsWith("game") && st !== "ready"), "ready"]) out.push(["tutorial", s]);   // the sheets come from the steps: a new sheet is covered without an edit
+      out.push(["scene", "tutorial_pics"], ["tutorial", "ready"]);
       for (const w of b.WORLDS) out.push(["map", w], ["card", w + ":1"], ["card", w + ":2"], ["tip", w]);
       return out;
     });

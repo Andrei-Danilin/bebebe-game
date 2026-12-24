@@ -2,7 +2,7 @@
 // SPEC-014 AC 11: the Playwright smoke of a deployed site (release.yml runs it after the live check): with a fresh browser profile
 //   1. the menu opens (the game is ready and shows the home screen) and the page logged no error;
 //   2. (SPEC-059) Online → create a room → the lobby shows its room code → leave: the real client against the real online server (a failure names the URL and the status: `POST …/rooms → 404`);
-//   3. a practice level starts (the tutorial's practice game 1) and plays a few seconds;
+//   3. a practice level starts (the playable lesson) and plays a few seconds;
 //   4. the second load works offline: the service worker installed on the first visit, the network is switched off, a reload shows the menu again — and so does a navigation to index.html
 //      (Cloudflare redirects /index.html to /: the worker has to hand out the shell as a plain copy; sw.js `plain`).
 //   node scripts/live-smoke.js [--url <site address>] [--expect <sha>]

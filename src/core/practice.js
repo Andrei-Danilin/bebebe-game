@@ -1,9 +1,6 @@
 // SPEC-029 / SPEC-126: the practice game is the playable lesson — its map, its seven steps and what each step lets the game do. Core module.
-import { CELL, CFG, COLS, ROWS } from "./config.js";
-import { angDiff, dist, mulberry32 } from "./util.js";
-import { applyWorld, connectivity } from "./level/build.js";
-import { houseDoor, placeSmallHome } from "./level/generate.js";
-import { BIG_HOUSE, bigHouse, hWallTo, vWallTo } from "./level/layouts.js";
+import { CELL, CFG } from "./config.js";
+import { angDiff, dist } from "./util.js";
 import { G } from "./active.js";
 import { emit, eventsSince } from "./events.js";
 
@@ -13,40 +10,6 @@ import { emit, eventsSince } from "./events.js";
 export const stockOf = s => ({ shared: s?.shared ?? true, kisses: s?.kisses ?? 0, kits: s?.kits ?? 0, gloves: { mittens: s?.gloves?.mittens ?? 0, mega: s?.gloves?.mega ?? 0 } });
 // the lesson's own stock (the real one is never spent)
 const lessonStock = () => stockOf({ kisses: CFG.TUTORIAL.kisses, kits: CFG.TUTORIAL.kits });
-
-// ---------- SPEC-029: карта тренировок обучения ----------
-// Своя, всегда одна и та же (без случайности): поляна в левом верхнем углу ≈ CFG.TUTORIAL.mapArea площади карты (21 × 14 клеток
-// из 30 × 20), за живой изгородью — деревья. Домик маленьких слева вверху (как везде), дом папы в правом нижнем углу поляны;
-// на поляне — кусты, пара деревьев, камень и лужа (места — CFG.TUTORIAL_LOOK). Уровень Парка 1 и остальные не меняются.
-export function tutorialMapRect() {
-  const k = Math.sqrt(CFG.TUTORIAL.mapArea);
-  return { x: 0, y: 0, w: Math.round(COLS * k), h: Math.round(ROWS * k) };
-}
-function tutorialLevelGen() {
-  const items = [], R = tutorialMapRect(), T = CFG.TUTORIAL_LOOK;
-  const lc = { items, hWall: (x1, x2, y, kind, gaps = []) => hWallTo(items, x1, x2, y, kind, gaps), vWall: (x, y1, y2, kind, gaps = []) => vWallTo(items, x, y1, y2, kind, gaps),
-    small: null, doors: { small: [], big: [] } };
-  placeSmallHome(lc);
-  const x0 = R.w - BIG_HOUSE, y0 = R.h - BIG_HOUSE, bigDoors = [{ side: "top", at: 2 }, { side: "left", at: 2 }];
-  bigHouse(items, x0, y0, bigDoors);
-  hWallTo(items, 0, R.w, R.h, "hedge"); vWallTo(items, R.w, 0, R.h - 1, "hedge");   // изгородь по краю поляны
-  for (const [x, y] of T.bushes) items.push({ t: "bush", x, y });
-  for (const [x, y] of T.trees) items.push({ t: "tree", x, y, v: "round", s: 1 });
-  for (const [x, y] of T.rocks) items.push({ t: "rock", x, y, s: 1 });
-  for (const [x, y, w] of T.ponds) items.push({ t: "pond", x, y, w, h: 2 });
-  // за изгородью — деревья через одну клетку (просто вид: туда никто не ходит)
-  for (let y = 0; y < ROWS; y += T.outStep) for (let x = R.w + 2 + (y / T.outStep) % 2; x < COLS; x += T.outStep) items.push({ t: "tree", x, y, v: (x + y) % 3 ? "pine" : "round", s: 1 });
-  for (let y = R.h + 2; y < ROWS; y += T.outStep) for (let x = (y % 2); x < R.w + 2; x += T.outStep) items.push({ t: "tree", x, y, v: (x + y) % 3 ? "round" : "pine", s: 1 });
-  const fr = mulberry32(T.flowerSeed), fl = [];
-  for (let i = 0; i < T.flowers; i++) fl.push({ x: fr() * R.w * CELL, y: fr() * R.h * CELL, c: T.flowerColors[Math.floor(fr() * T.flowerColors.length)] });
-  return { type: "meadow", items, small: lc.small, big: [x0 + 3, y0 + 2], flowers: fl,
-    doors: { small: lc.doors.small, big: bigDoors.map(d => houseDoor(x0, y0, BIG_HOUSE, BIG_HOUSE, d)) }, meta: {} };
-}
-export function applyTutorialMap() {
-  applyWorld(tutorialLevelGen());
-  G.reachable = connectivity().seen;
-  G.levelInfo = { world: G.world, lv: G.level, type: "tutorial", attempt: 0, fallback: false, cached: false, ms: 0 };
-}
 
 // ---------- SPEC-126: the lesson's steps ----------
 // G.tut: step 1…7 (0 — a normal level), t — seconds in the step, from — the events logged before it, face — where Dad looks while he stands,
@@ -84,14 +47,14 @@ function startSolo() {
 // botHugs, items ("level" — a normal level's, "none", "banana" — one always lies, "mixed"), enter, refill (kisses never run out), target, done
 /** @typedef {{ pose?: () => { face: number | null, bait: any }, hears: (l: any) => boolean, pushes: (l: any) => boolean, alert?: boolean, botHugs: boolean,
  *   items: "level" | "none" | "banana" | "mixed", enter?: () => void, refill?: boolean, target?: () => { x: number, y: number } | null, done?: () => boolean }} Step */
-/** @type {Step} */
-const PLAIN = { hears: all, pushes: all, botHugs: true, items: "level" };
-/** @type {Step} */
-const STILL = { pose: () => ({ face: G.tut.face, bait: null }), hears: none, pushes: none, botHugs: false, items: "none" };
+/** @type {Readonly<Step>} */
+const PLAIN = Object.freeze({ hears: all, pushes: all, botHugs: true, items: "level" });
+/** @type {Readonly<Step>} */
+const STILL = Object.freeze({ pose: () => ({ face: G.tut.face, bait: null }), hears: none, pushes: none, botHugs: false, items: "none" });
 /** @type {Omit<Step, "items">} */
-const WALK = { hears: all, pushes: all, botHugs: false };
-/** @type {Step[]} */
-const STEPS = [
+const WALK = Object.freeze({ hears: all, pushes: all, botHugs: false });
+/** @type {readonly Step[]} */
+const STEPS = Object.freeze([
   PLAIN,
   { ...STILL, enter: faceAway, target: () => cellPoint(CFG.TUTORIAL_LOOK.runTo), done: () => hugged() || dist(player(), cellPoint(CFG.TUTORIAL_LOOK.runTo)) <= CFG.TUTORIAL.markR * CELL },
   { ...STILL, enter: faceAway, hears: l => l === player() && G.tut.heard < CFG.TUTORIAL.hearMax, alert: true, target: () => behindDad(G.tut.face, CELL / 2), done: snuck },
@@ -101,7 +64,7 @@ const STEPS = [
   { ...STILL, enter: () => { G.items = []; }, pose: () => ({ face: angleFrom(G.big, player()), bait: null }), refill: true,
     target: () => spot(G.big), done: kissedDad },
   { ...WALK, botHugs: true, items: "mixed", enter: startSolo, done: () => G.big.hp <= 0 }
-];
+]);
 const now = () => STEPS[G.tut.step];
 // what the other core modules ask about the running step (a normal level: the plain answers)
 export const dadPose = () => now().pose?.() ?? null;

@@ -166,9 +166,8 @@
         "paintCircle": 34
       },
       "src/client/ui/story.js": {
-        "drawIntroCard": 25,
         "drawRulesPage": 22,
-        "drawScene": 28,
+        "drawScene": 25,
         "drawStory": 42
       },
       "src/core/autopilot.js": {
@@ -395,7 +394,6 @@
         "fitProblems": 14
       },
       "tests/tutorial.spec.js": {
-        "cardFitCases": 21,
         "rulesLayout": 19,
         "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 14
       },
@@ -495,7 +493,6 @@
         "fitProblems": 6
       },
       "tests/tutorial.spec.js": {
-        "cardFitCases": 5,
         "test(\"the tutorial resume card fits the phones 667×375 and 640×360 in every language (fonts ×1 and ×1.15)\")": 5,
         "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 5
       }
@@ -790,10 +787,6 @@
       "src/client/three/tricks3d.js": {
         "buildTrick3D > T.pieces.forEach #3": 6
       },
-      "src/client/tutorial-data.js": {
-        "stepArt": 2,
-        "tutorialHintText": 2
-      },
       "src/client/ui/artdraw.js": {
         "drawArt9": 4
       },
@@ -838,8 +831,7 @@
       },
       "src/client/ui/story.js": {
         "chapterTitle": 1,
-        "drawIntroCard": 1,
-        "drawScene": 3,
+        "drawScene": 2,
         "drawStory": 2,
         "drawStory > colourOf": 1
       },
@@ -1103,9 +1095,8 @@
         "paintCircle": 43
       },
       "src/client/ui/story.js": {
-        "drawIntroCard": 28,
         "drawRulesPage": 20,
-        "drawScene": 30,
+        "drawScene": 25,
         "drawStory": 44
       },
       "src/core/autopilot.js": {
@@ -1146,7 +1137,7 @@
       "src/core/path.js": {
         "steerPoint": 20
       },
-      "src/core/practice.js": {
+      "src/core/practice-map.js": {
         "tutorialLevelGen": 17
       },
       "src/core/progress-rules.js": {
@@ -1324,8 +1315,6 @@
         "fitProblems": 44
       },
       "tests/tutorial.spec.js": {
-        "cardFitCases": 43,
-        "hintBanner": 18,
         "rulesLayout": 31,
         "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 18
       },

@@ -173,13 +173,8 @@ export const I18N = {
       d: ["Look closely on the levels: a sticker is hiding somewhere!", "Every sticker goes into your Album. Fill a page to get a surprise!",
         "Dad can be very funny! Try odd things and see what happens…", "Every funny moment is a secret in the Book of secrets. Find them all!"],
       super: "Super!", ready: "You're ready! Let's make the dads kind again!", practice: "Practice",
-      introLine: "Let's learn how to make the dads kind again!", introGo: "Let's learn!",   // SPEC-033: the How to play card
-      // подсказки тренировки 1 (по шагам)
-      g1rescue: "Your friend fell! Run to them and stand close to help them up.", g1sneak: k => `Now sneak behind Dad — tiptoe close to him! (${k})`,
-      g1hug: "Hug him from behind — 3 times!",
-      // подсказки тренировки 2 (по одной); клавиша или кнопка — по устройству
-      g2item: "Grab an item!", g2banana: "Lead Dad onto a banana!", g2kiss: k => `Send an air kiss 💋 (${k})`, g2kit: k => `Use the rescue kit 🩹 to get up! (${k})`,
-      kissKey: "press E", kissTouch: "tap the 💋 button", kitKey: "press Q", kitTouch: "tap 🩹"
+      // SPEC-126: the words of the lesson's seven steps, in order
+      steps: ["Run!", "Tiptoe…", "Hug Dad!", "Help your friend!", "Lure him!", "Blow a kiss!", "Your turn!"]
     },
     pictures: "Pictures", sceneBack: "Back",   // SPEC-032: «Картинки» на «Как играть»; «◀ Назад» листалки
     chapters: { began: "How it began", ended: "How it ended" }, endedLocked: "Win level 20 at the School to read the ending", howToPlay: "How to play",
@@ -347,11 +342,8 @@ export const I18N = {
       d: ["¡Mirá bien en los niveles: en algún lado se esconde una figurita!", "Cada figurita va a tu Álbum. ¡Completá una página y llevate una sorpresa!",
         "¡Papá puede ser muy gracioso! Probá cosas raras y mirá qué pasa…", "Cada momento gracioso es un secreto del Libro de secretos. ¡Encontralos todos!"],
       super: "¡Genial!", ready: "¡Ya estás listo! ¡Vamos a hacer que los papás vuelvan a ser buenos!", practice: "Practicar",
-      introLine: "¡Aprendamos a hacer que los papás vuelvan a ser buenos!", introGo: "¡A aprender!",
-      g1rescue: "¡Tu amigo se cayó! Corré hasta él y quedate cerca para ayudarlo a levantarse.", g1sneak: k => `Ahora acercate a Papá por detrás: ¡en puntitas cerca de él! (${k})`,
-      g1hug: "¡Abrazalo por detrás, 3 veces!",
-      g2item: "¡Agarrá un objeto!", g2banana: "¡Llevá a Papá hasta una banana!", g2kiss: k => `Mandá un besito volador 💋 (${k})`, g2kit: k => `¡Usá la curita mágica 🩹 para levantarte! (${k})`,
-      kissKey: "apretá E", kissTouch: "tocá el botón 💋", kitKey: "apretá Q", kitTouch: "tocá 🩹"
+      // SPEC-126: the words of the lesson's seven steps, in order
+      steps: ["¡Corré!", "En puntitas…", "¡Abrazá a Papá!", "¡Ayudá a tu amigo!", "¡Atraelo!", "¡Mandá un beso!", "¡Te toca!"]
     },
     pictures: "Dibujos", sceneBack: "Atrás",
     chapters: { began: "Cómo empezó", ended: "Cómo terminó" }, endedLocked: "Ganá el nivel 20 de la Escuela para leer el final", howToPlay: "Cómo se juega",
@@ -522,11 +514,8 @@ export const I18N = {
       d: ["Olhe bem nas fases: tem uma figurinha escondida em algum lugar!", "Cada figurinha vai para o seu Álbum. Complete uma página e ganhe uma surpresa!",
         "O Papai pode ser muito engraçado! Tente coisas diferentes e veja o que acontece…", "Cada momento engraçado é um segredo do Livro de segredos. Encontre todos!"],
       super: "Muito bem!", ready: "Você está pronto! Vamos deixar os papais bonzinhos de novo!", practice: "Praticar",
-      introLine: "Vamos aprender a deixar os papais bonzinhos de novo!", introGo: "Vamos lá!",
-      g1rescue: "Seu amigo caiu! Corra até ele e fique pertinho para ajudar a levantar.", g1sneak: k => `Agora chegue por trás do Papai — perto dele, na ponta dos pés! (${k})`,
-      g1hug: "Abrace ele por trás — 3 vezes!",
-      g2item: "Pegue um item!", g2banana: "Leve o Papai até uma banana!", g2kiss: k => `Mande um beijinho 💋 (${k})`, g2kit: k => `Use o kit de resgate 🩹 para levantar! (${k})`,
-      kissKey: "aperte E", kissTouch: "toque no botão 💋", kitKey: "aperte Q", kitTouch: "toque em 🩹"
+      // SPEC-126: the words of the lesson's seven steps, in order
+      steps: ["Corra!", "Na ponta dos pés…", "Abrace o Papai!", "Ajude seu amigo!", "Atraia ele!", "Mande um beijo!", "Sua vez!"]
     },
     pictures: "Figuras", sceneBack: "Voltar",
     chapters: { began: "Como tudo começou", ended: "Como tudo terminou" }, endedLocked: "Vença a fase 20 da Escola para ler o final", howToPlay: "Como jogar",
@@ -694,11 +683,8 @@ export const I18N = {
       d: ["Смотри внимательно на уровнях: где-то спряталась наклейка!", "Каждая наклейка попадает в Альбом. Собери страницу — получишь сюрприз!",
         "Папа бывает очень смешным! Пробуй странные штуки и смотри, что будет…", "Каждый смешной момент — секрет в Книге секретов. Найди их все!"],
       super: "Супер!", ready: "Ты готов! Давай сделаем пап снова добрыми!", practice: "Тренировка",
-      introLine: "Давай научимся делать пап снова добрыми!", introGo: "Учимся!",
-      g1rescue: "Друг упал! Беги к нему и встань рядом — поможешь подняться.", g1sneak: k => `Теперь подкрадись к папе сзади — рядом с ним на цыпочках! (${k})`,
-      g1hug: "Обними его сзади — 3 раза!",
-      g2item: "Возьми предмет!", g2banana: "Заведи папу на банан!", g2kiss: k => `Пошли воздушный поцелуй 💋 (${k})`, g2kit: k => `Встань спасалкой 🩹! (${k})`,
-      kissKey: "нажми E", kissTouch: "нажми кнопку 💋", kitKey: "нажми Q", kitTouch: "нажми 🩹"
+      // SPEC-126: the words of the lesson's seven steps, in order
+      steps: ["Беги!", "На цыпочках…", "Обними папу!", "Помоги другу!", "Замани папу!", "Пошли поцелуй!", "Теперь сам!"]
     },
     pictures: "Картинки", sceneBack: "Назад",
     chapters: { began: "Как всё началось", ended: "Как всё закончилось" }, endedLocked: "Пройди 20-й уровень в Школе, чтобы прочитать конец", howToPlay: "Как играть",
