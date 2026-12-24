@@ -1,6 +1,6 @@
 # SPEC-126 — A playable lesson instead of the tutorial pages
 
-Status: ready
+Status: done (merged by "Merge SPEC-126", see git log)
 Complexity: L
 Branch: SPEC-126-playable-lesson
 Decided by: the kids (2026-12-24: the tutorial is too much reading, they want an interactive one); Andrei (2026-12-24: one playable lesson of 7 steps instead of the pages); Claude — every number, word and drawing detail below (check with the kids).
