@@ -156,7 +156,9 @@ test("SPEC-127 AC 4: walking away from the sticker takes its plate down", async 
   await start(page, { level: 3 });
   await nearSticker(page, 3.5); await step(page, 0.5);
   expect(await tipId(page)).toBe("find");
-  await nearSticker(page, 6); await step(page, 0.05);
+  await nearSticker(page, 5); await step(page, 0.05);
+  expect(await tipId(page), "past TIP_LOOK.near, inside TIP_LOOK.leave: it stays").toBe("find");
+  await nearSticker(page, 6.5); await step(page, 0.05);
   expect([await tipId(page), (await seen(page)).tip_find]).toEqual([null, false]);
 });
 

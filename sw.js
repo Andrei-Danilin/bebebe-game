@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "4ff21212ca";
+const SRC_HASH = "ecc2d0884c";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,7 +44,7 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=a583b2319f", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=3a869409cf", "./src/client/finds.js?v=baeac0ef13", "./src/client/flow.js?v=e7246354db",
   "./src/client/fx.js?v=1847742e56", "./src/client/input.js?v=20dcab71f4", "./src/client/inset.js?v=601de0a18f",
-  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=999b3efd54",
+  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=07d7a65c36",
   "./src/client/main.js?v=d8b75fb4a6", "./src/client/menus.js?v=5fd220633e", "./src/client/move.js?v=a33d4ebbdb",
   "./src/client/names.js?v=a5cbbe05a8", "./src/client/native.js?v=5091e9d31f", "./src/client/nav.js?v=08a90c5aca",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=2bcc3b9050",
@@ -71,7 +71,7 @@ const PRECACHE_SRC = [
   "./src/client/three/setup.js?v=9130e550ee", "./src/client/three/snake3d.js?v=0cfcf12fad",
   "./src/client/three/sync.js?v=d05d39a623", "./src/client/three/themes.js?v=cb74dd66e0",
   "./src/client/three/tier.js?v=b91a1850db", "./src/client/three/tricks3d.js?v=925673a290",
-  "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tips.js?v=9a916ed525",
+  "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tips.js?v=b40386802a",
   "./src/client/tutorial-data.js?v=7eada92440", "./src/client/tutorial.js?v=f2e498c773",
   "./src/client/ui/artdraw.js?v=dd720fc3e0", "./src/client/ui/btnlayout.js?v=6b53529402",
   "./src/client/ui/canvas.js?v=ce7f5ae07f", "./src/client/ui/card.js?v=83e942ee4e",

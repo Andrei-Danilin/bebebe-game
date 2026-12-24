@@ -217,9 +217,9 @@ export const LOOK = {
       tips_bonus: [[0.0112, 0.029, 0.4784, 0.94], [0.5103, 0.029, 0.4793, 0.94]] },
     frame: 5, corner: 0.05, ratio: 0.73, deskFrac: 0.5, phoneFrac: 0.44, iconBox: 0.8, iconFrac: 0.34, lines: 6,
     snakeRatio: 0.5625, snakeTextFrac: 0.4,   // SPEC-111: the snake's card — the comic's height / width (assets/snake_tip.webp is 800×450), the share of the body its line may take
-    // SPEC-127 (придумал Claude), the plate at a first meeting — time (s) on the screen, read (s) — up so long it counts as seen; near (cells) — the hidden sticker; pic / phonePic — the picture's size on the plate
+    // SPEC-127 (придумал Claude), the plate at a first meeting — time (s) on the screen, read (s) — up so long it counts as seen; near (cells) — the hidden sticker comes into it, leave (cells) — the plate that is up goes; pic / phonePic — the picture's size on the plate
     // (desktop px / phone CSS px); mark — the ring and the arrow at the sticker, as a row of LESSON_LOOK.steps
-    time: 3.5, read: 1.5, near: 4, pic: 40, phonePic: 32, mark: { ring: 0.8, arrowH: 1 } },
+    time: 3.5, read: 1.5, near: 4, leave: 6, pic: 40, phonePic: 32, mark: { ring: 0.8, arrowH: 1 } },
   // SPEC-120 (придумал Claude, проверить с детьми): the "New in the wardrobe!" card — max: how many new items it lists (the newest first; the rest is "+K more"), row: a row's height in the card's title row heights (the picture is a square of it), name / owner: the two lines beside the picture (UI px; a phone: CSS px), the picture's share of the row: pic; nameK / ownerK: the most of a row's height each line's size may take
   NEW_ITEMS_LOOK: { max: 3, row: 1.5, pic: 0.9, name: 20, owner: 15, phoneName: 17, phoneOwner: 14, nameK: 0.4, ownerK: 0.3 },
   // SPEC-042: the school bell's HUD: colours, plates (warning / ring), swing (rad) and speed (rad/s), banner time (s)

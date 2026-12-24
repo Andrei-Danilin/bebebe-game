@@ -549,12 +549,12 @@ Bottom row, on the right, both drawn with `homeButton`:
 
 `tips.js`: a small plate with a picture and a few words (`I18N` `tips`) the first time a player of this device (`myHeroes()`: online, the kid's own) meets a thing. The game does not stop.
 
-- **Table** (`TIPS`, in this order when several are due): `mittens` (a player has a glove on), `boots`, `cloak`, `shield` (the effect runs), `find` (the level's hidden sticker is shown, `progress.finds` is empty, a player who can take it is within `TIP_LOOK.near` cells).
+- **Table** (`TIPS`, in this order when several are due): `mittens` (a player has a glove on), `boots`, `cloak`, `shield` (the effect runs), `find` (the level's hidden sticker is shown, `progress.finds` is empty, a player who can take it is within `TIP_LOOK.near` cells; once up, within `TIP_LOOK.leave`).
 - **State** `ui.meetTip` = `{ id, value, t }` (`clearView` clears it with every new game). `tipsTick(dt)` (from `hintTick`, `play` only, so a pause holds its time) picks one and ages it: at `TIP_LOOK.read` s it sets `progress.seen.tip_<id>` and saves, at `TIP_LOOK.time` s the plate goes.
 - A tip waits while a "Dad heard you" plate runs; while a tip is up, that timer holds. The `kitHint` plate and "Found it!" (`busy()`) drop a running tip, and so does the end of its reason (its `due` is asked every step); cut before `read` it comes at the next meeting. While a tip is up the touch drag line is off (`swipeNoteOn`). No tip in the lesson (`G.tutorialGame`) or with `window.__bbNoTips`.
 - **Drawing:** `drawNotice(box, pic)` (`ui/hud.js`) draws the one plate of this place on desktop and phone (`noticeOn()`); `drawTipTarget` (`ui/lesson.js`) draws the lesson's ring and arrow at the sticker (`meetTipTarget()`). `ui.meetTipDrawn` records the frame.
 
-Numbers: `LOOK.TIP_LOOK` (`time`, `read`, `near`, `pic`, `phonePic`, `mark`).
+Numbers: `LOOK.TIP_LOOK` (`time`, `read`, `near`, `leave`, `pic`, `phonePic`, `mark`).
 
 ## Errors and lifecycle
 

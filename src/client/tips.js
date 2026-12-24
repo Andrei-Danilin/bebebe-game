@@ -20,11 +20,11 @@ import { drawStickerPicture } from "./ui/sticker.js";
 
 const wearing = kind => heroes => heroes.some(l => l.fx[kind] > 0);
 const effect = (kind, art, emoji) => ({ id: kind, due: wearing(kind), picture: (value, x, y, s) => artOr(art, x, y, s, emoji) });
-// the sticker's tip: the device has none yet and a kid who can still take the level's one is near it
-function stickerNear(heroes) {
+// the sticker's tip: the device has none yet and a kid who can still take the level's one is near it (up: the plate goes only farther off, so it does not blink)
+function stickerNear(heroes, up) {
   const f = G.find;
   if (!findShown() || Object.keys(progress.finds).length) return null;
-  const at = cellCenter(f.cell.x, f.cell.y), near = l => (!f.parts || f.parts[l.slot] === "open") && dist(l, at) <= LOOK.TIP_LOOK.near * CELL;
+  const at = cellCenter(f.cell.x, f.cell.y), near = l => (!f.parts || f.parts[l.slot] === "open") && dist(l, at) <= (up ? LOOK.TIP_LOOK.leave : LOOK.TIP_LOOK.near) * CELL;
   return heroes.some(near) ? f.id : null;
 }
 // in the order they are told when several are due; due(heroes) → the thing met (mittens: the glove's kind; find: the sticker's id), else a falsy value
@@ -53,7 +53,7 @@ function age(tip, dt) {
   if (tip.t >= LOOK.TIP_LOOK.time) ui.meetTip = null;
 }
 // cut short: the 🩹 hint or "Found it!" takes the screen, or the reason ended (the effect ran out, the kid walked away)
-const over = tip => busy() || !tipOf(tip.id).due(myHeroes());
+const over = tip => busy() || !tipOf(tip.id).due(myHeroes(), true);
 /** one step of play (fx.js hintTick): the tip ages or goes down — cut before TIP_LOOK.read it comes at the next meeting; a new one waits for a running "Dad heard you" */
 export function tipsTick(dt) {
   if (mode !== "play") return;
