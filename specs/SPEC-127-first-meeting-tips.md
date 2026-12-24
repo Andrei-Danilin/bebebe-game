@@ -23,7 +23,7 @@ Tips for the worlds' own items and tricks (they have their cards), the snake (ha
 1. The first time a player of this device has the boots, the cloak or the shield in a level, the plate with its picture and its words is up for `LOOK.TIP_LOOK.time` seconds; the second time, in the same level or after a reload, it is not. → `tests/tips.spec.js`
 2. Mittens: the plate comes at the start of the first level a player begins with a mitten kind on, and says how many hearts a hug takes (2 or 3, from the glove's own number). → `tests/tips.spec.js`
 3. Sticker: the first time a player is within `LOOK.TIP_LOOK.near` cells of the level's hidden sticker and no sticker was ever found on this device, the plate comes and the sticker has the lesson's ring and arrow while the plate is up. → `tests/tips.spec.js`
-4. One plate at a time, in the place of the "Dad heard you" plate. The order when several are due: the 🩹 hint and "Found it!" always win; a running "Dad heard you" plate is let finish; a tip waits for its place while its reason lasts (the boots still work, the kid is still near the sticker), else it is not marked as seen and comes at the next meeting. → `tests/tips.spec.js`
+4. One plate at a time, in the place of the "Dad heard you" plate. The order when several are due: the 🩹 hint and "Found it!" always win; a running "Dad heard you" plate is let finish; a tip waits for its place while its reason lasts (the boots still work, the kid is still near the sticker), and its plate goes down as soon as the reason ends. A tip counts as seen once it has been up for `LOOK.TIP_LOOK.read` seconds; one cut earlier, or never shown, is not marked as seen and comes at the next meeting. → `tests/tips.spec.js`
 5. No tip in the lesson, for a bot's thing, or while the game is paused (its time stands still). → `tests/tips.spec.js`
 6. Two players on one device: the tip comes for either of them, once per device. Online: a kid's own things only. → `tests/tips.spec.js`
 7. `seen` gets `tip_boots`, `tip_cloak`, `tip_shield`, `tip_mittens`, `tip_find`: only added, `SAVE_VERSION` stays 3, an old save has none of them, a broken value counts as not seen, "Erase all data" brings them back. → `tests/tips.spec.js`, the save fixtures
@@ -36,7 +36,7 @@ Tips for the worlds' own items and tricks (they have their cards), the snake (ha
 3. Screenshots of the five tips (phone 667×375 and desktop, ru), looked at.
 
 ## Numbers and texts
-`LOOK.TIP_LOOK`: `time` 3.5 s, `near` 4 cells, the picture's size.
+`LOOK.TIP_LOOK`: `time` 3.5 s, `read` 1.5 s (seen), `near` 4 cells, the picture's size.
 
 | `tips` | en | es | pt | ru |
 |---|---|---|---|---|

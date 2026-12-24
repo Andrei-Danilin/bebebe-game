@@ -101,7 +101,7 @@ The fast time is `fastTarget(world, n)` (by the difficulty index). Coins: see [C
 
 **`seen`** is `{ intro, boss_park, boss_field, boss_city, boss_school, bonus_beach, bonus_winter, ending, trick_<world>, tip_boots, tip_cloak, tip_shield, tip_mittens, tip_find, snake, tutorial, albumAt, wardrobeAt, tutorialPending }`.
 
-- `tip_<id>`: the first-meeting tip of that thing has been up its whole time (`client/tips.js`).
+- `tip_<id>`: the first-meeting tip of that thing has been up `LOOK.TIP_LOOK.read` s (`client/tips.js`).
 - `cleanSeen` works over `SEEN_IDS` (`story.js`). Only `true` counts, unknown keys are dropped, a missing or broken value becomes all `false`. Fixtures: `pre-spec-022.json`, `pre-spec-029.json`.
 - `albumAt` and `wardrobeAt` are ISO date texts, absent until the album / wardrobe is opened. A date later than now + `CFG.FINDS.dateSlackDays` (1 day) is dropped, because it would keep the red dot off for ever.
 - `tutorialPending` is the one `seen` entry that is a string: a stop of `TUTORIAL_STOPS` (`story.js`: `intro`, `a`, `game1`, `b`, `c`, `d`, `game2`), present while a first-launch tutorial was left before its end, **absent** otherwise (`cleanSeen` adds it only for a valid stop, so every other save loads exactly as before).
