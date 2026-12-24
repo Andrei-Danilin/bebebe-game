@@ -12,7 +12,9 @@ function screensOf(b) {
   const won = () => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true]));
   const openAll = () => { fresh(); for (const w of b.MAIN_WORLDS) Object.assign(b.progress.worlds[w], { unlocked: 20, won: won() }); };
   // (SPEC-075: a screen that owns the Full game turns enforcing on, one that picks a picture quality leaves it: the next one starts as the web beta, owning nothing, at the pinned tier — the order of the list never matters)
+  const tipTime = b.CFG.TIP_LOOK.time;   // (the tip's screen holds its plate up)
   const fresh = () => {
+    b.CFG.TIP_LOOK.time = tipTime;
     b.setProgress(null); b.CFG.MONETIZATION.enforce = false; b.entitlement.set("free", "test");   // (SPEC-083: a language's later screens must not inherit the Full game the "owned" screen bought in the first)
     delete window.__bbProbeMs; delete window.Capacitor; b.setAppUpdateWaiting(null); b.setAppUpdateHome("idle");
     if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
@@ -152,7 +154,7 @@ function screensOf(b) {
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
     ["play HUD (Found it!)", () => { fresh(); b.world = "park"; b.level = 3; b.startGame(1); b.mode = "play"; const c = b.game.find.cell; Object.assign(b.game.littles[0], { x: (c.x + 0.5) * 32, y: (c.y + 0.5) * 32 }); b.update(1 / 60); }, { mode: "play", id: "hud:pause", cardless: true }],   // SPEC-076: the plate in the place of "Dad heard you"
     // SPEC-127: the plate of a first-meeting tip (the longest words), held up while the screen is measured
-    ["play HUD (first-meeting tip)", () => { fresh(); window.__bbNoTips = false; b.CFG.TIP_LOOK.time = 1e9; b.progress.inv.mittens = 3; b.progress.equip[0] = "mittens"; b.startGame(1); b.mode = "play"; b.update(1 / 60); window.__bbNoTips = true; }, { mode: "play", id: "hud:pause", cardless: true }],
+    ["play HUD (first-meeting tip)", () => { fresh(); window.__bbNoTips = false; b.CFG.TIP_LOOK.time = 1e9; b.progress.inv.mittens = 3; b.progress.equip[0] = "mittens"; b.startGame(1); b.mode = "play"; b.update(1 / 60); window.__bbNoTips = true; if (!b.meetTip) throw new Error("no tip came"); }, { mode: "play", id: "hud:pause", cardless: true }],
     ["play HUD (New secret!)", () => { fresh(); b.world = "park"; b.level = 3; b.startGame(1); b.mode = "play"; b.secretFire("grouphug"); for (let i = 0; i < 30; i++) b.update(1 / 60); }, { mode: "play", id: "hud:pause", cardless: true }],   // SPEC-077: the note in the level banner's place (the longest name in ru)
     // SPEC-126: the three lesson layouts (move, tiptoe, kiss cue); every step's words are checked in tutorial.spec.js — a new game per step, size and language is slow in software
     ...[1, 2, 6].map(n => [`lesson step ${n}`, () => { fresh(); b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); while (b.tutorial.hint < n) { b.game.tut.t = b.CFG.TUTORIAL.stepMax; b.update(1 / 60); } }, { mode: "play", id: "tutorial:skip", cardless: true }]),

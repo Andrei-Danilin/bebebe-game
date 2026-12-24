@@ -43,7 +43,7 @@ export function cloudHalf(size, step) {
 }
 // ---------- Общие тексты HUD (компьютер и телефон) ----------
 // the first seconds' line about swiping (touch); not in the lesson: its finger shows it (SPEC-126)
-export const swipeNoteOn = () => G.stats.time < 5 && !G.tutorialGame;
+export const swipeNoteOn = () => G.stats.time < 5 && !G.tutorialGame && !meetTipOn();   // SPEC-127: not under a tip, they would cover the lower field
 // SPEC-022: подпись злости: «Злость папы»; набранное имя — «<имя> злится» (на всех уровнях, и у боссов)
 export const angerLabel = () => (typedName("big") ? L().angerOf(typedName("big")) : L().anger);
 export const timerText = () => { if (G.tutorialGame) return L().tut.practice; const s = Math.floor(G.stats.time); return `${L().lvShort} ${G.level}  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };   // SPEC-029: в тренировке — «Тренировка»
@@ -306,7 +306,7 @@ export function placePhoneBanner(tiers, h) {
     return segs.reduce((best, sg) => sg[1] - sg[0] > best[1] - best[0] ? sg : best, [0, 0]);
   };
   // низ: над подсказкой «проведи пальцем» и плашками «отдыхает» (они по всей ширине слева от кнопок)
-  const low = ui.hudRects.filter(r => r.id === "hint" || r.id === "rest" || r.id === "kitHint" || r.id === "heardHint" || r.id === "meetTip").reduce((v, r) => Math.min(v, r.y - gap), UH - m);
+  const low = ui.hudRects.filter(r => ["hint", "rest", "kitHint", "heardHint", "meetTip"].includes(r.id)).reduce((v, r) => Math.min(v, r.y - gap), UH - m);
   const bands = [{ from: phoneTopBar() + gap, to: mid - h, dir: 1 }, { from: low - h, to: mid, dir: -1 }];
   if (hr && hr.y + hr.h / 2 < mid) bands.reverse();          // герой в верхней половине — сначала низ
   for (const texts of tiers) for (const bd of bands) {

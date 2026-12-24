@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "029f5a1079";
+const SRC_HASH = "4ff21212ca";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -40,11 +40,11 @@ const PRECACHE_SRC = [
   "./src/client/app-update.js?v=c51111e3d4", "./src/client/art-names.js?v=48323bd3d1",
   "./src/client/art.js?v=94682ad0df", "./src/client/audio/engine.js?v=a807fbc5dd",
   "./src/client/audio/music.js?v=8183389dcd", "./src/client/audio/sfx.js?v=89c6f7d415",
-  "./src/client/back.js?v=1ff958fca1", "./src/client/cadence.js?v=9b2f2dd197", "./src/client/debug.js?v=277be79fc3",
+  "./src/client/back.js?v=1ff958fca1", "./src/client/cadence.js?v=9b2f2dd197", "./src/client/debug.js?v=484d62f20c",
   "./src/client/devices.js?v=a583b2319f", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=3a869409cf", "./src/client/finds.js?v=baeac0ef13", "./src/client/flow.js?v=e7246354db",
   "./src/client/fx.js?v=1847742e56", "./src/client/input.js?v=20dcab71f4", "./src/client/inset.js?v=601de0a18f",
-  "./src/client/level.js?v=2589b62cb7", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=ef923f86f5",
+  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=999b3efd54",
   "./src/client/main.js?v=d8b75fb4a6", "./src/client/menus.js?v=5fd220633e", "./src/client/move.js?v=a33d4ebbdb",
   "./src/client/names.js?v=a5cbbe05a8", "./src/client/native.js?v=5091e9d31f", "./src/client/nav.js?v=08a90c5aca",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=2bcc3b9050",
@@ -58,7 +58,7 @@ const PRECACHE_SRC = [
   "./src/client/save.js?v=3f855996ee", "./src/client/scenes.js?v=4b6fa1f37a",
   "./src/client/screen-art.js?v=53f9eb40e1", "./src/client/screen.js?v=87324e6549",
   "./src/client/secrets.js?v=e5f597c849", "./src/client/shop.js?v=ca05cf2eb9", "./src/client/sound.js?v=45aab46e33",
-  "./src/client/state.js?v=689bc94693", "./src/client/storage.js?v=a1bfc8581b",
+  "./src/client/state.js?v=20a7048164", "./src/client/storage.js?v=a1bfc8581b",
   "./src/client/three/batch.js?v=1e86809e35", "./src/client/three/blobs.js?v=2a47b2532a",
   "./src/client/three/bosses.js?v=db81e7633e", "./src/client/three/camera.js?v=2c302934f8",
   "./src/client/three/characters.js?v=4911fd5b5b", "./src/client/three/extras.js?v=eecee236e7",
@@ -71,7 +71,7 @@ const PRECACHE_SRC = [
   "./src/client/three/setup.js?v=9130e550ee", "./src/client/three/snake3d.js?v=0cfcf12fad",
   "./src/client/three/sync.js?v=d05d39a623", "./src/client/three/themes.js?v=cb74dd66e0",
   "./src/client/three/tier.js?v=b91a1850db", "./src/client/three/tricks3d.js?v=925673a290",
-  "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tips.js?v=31823cd711",
+  "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tips.js?v=9a916ed525",
   "./src/client/tutorial-data.js?v=7eada92440", "./src/client/tutorial.js?v=f2e498c773",
   "./src/client/ui/artdraw.js?v=dd720fc3e0", "./src/client/ui/btnlayout.js?v=6b53529402",
   "./src/client/ui/canvas.js?v=ce7f5ae07f", "./src/client/ui/card.js?v=83e942ee4e",
@@ -81,8 +81,8 @@ const PRECACHE_SRC = [
   "./src/client/ui/draw.js?v=bbb74b7d47", "./src/client/ui/extra-picture.js?v=b1b95b9291",
   "./src/client/ui/grownups-screen.js?v=b5aaa96ae6", "./src/client/ui/grownups.js?v=33233806c5",
   "./src/client/ui/home.js?v=efc2b0dae9", "./src/client/ui/houses.js?v=7b56406aea",
-  "./src/client/ui/hud.js?v=8e46de574f", "./src/client/ui/lang.js?v=fc02475f95",
-  "./src/client/ui/layout.js?v=0f8ce2fe74", "./src/client/ui/lesson.js?v=87a9aa8f80",
+  "./src/client/ui/hud.js?v=7b5a3139a9", "./src/client/ui/lang.js?v=fc02475f95",
+  "./src/client/ui/layout.js?v=0f8ce2fe74", "./src/client/ui/lesson.js?v=4fb43407b7",
   "./src/client/ui/level-preview.js?v=0aa1eba1c1", "./src/client/ui/map.js?v=7cb800cafc",
   "./src/client/ui/measure.js?v=ee43adb3cd", "./src/client/ui/menu.js?v=4c1d56709c",
   "./src/client/ui/minimap.js?v=b846470623", "./src/client/ui/netpanel.js?v=c4b6e7a352",

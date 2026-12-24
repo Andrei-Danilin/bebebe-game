@@ -61,7 +61,7 @@ import { mapGroup } from "./three/mapstate.js";
 import { syncTrick3D, trickMeshes } from "./three/tricks3d.js";
 import { coins } from "./three/pools.js";
 import { findsInfo } from "./finds.js";
-import { meetTipText } from "./tips.js";
+import { meetTipText, TIP_IDS } from "./tips.js";
 import { findMeshes } from "./three/finds3d.js";
 import { snakeMeshes } from "./three/snake3d.js";
 import { dadPose } from "./three/sync.js";
@@ -326,7 +326,7 @@ export function installDebug() {
     // SPEC-032: the language screen of the first launch (open it, pick a language or the highlighted one), its names and highlight
     openLangScreen, chooseLang, LANG_NAMES, get langSel() { return ui.langSel; },
     get heardHint() { return heardHintOn() ? { text: heardHintText(), pi: ui.heardHintPi, rect: ui.heardHintRect && { ...ui.heardHintRect, rows: [...ui.heardHintRect.rows] } } : null; },
-    get stickMarks() { return ui.stickMarks.map(q => ({ ...q })); }, get tapLines() { return [...tapLines]; }, get meetTip() { return ui.meetTip ? { id: ui.meetTip.id, t: ui.meetTip.t, text: meetTipText() } : null; }, get meetTipDrawn() { return { ...ui.meetTipDrawn }; },   // SPEC-127: the tip up { id, t, text } or null; what this frame drew of it { rect, mark }
+    get stickMarks() { return ui.stickMarks.map(q => ({ ...q })); }, get tapLines() { return [...tapLines]; }, get meetTip() { return ui.meetTip ? { id: ui.meetTip.id, t: ui.meetTip.t, text: meetTipText() } : null; }, get meetTipDrawn() { return { ...ui.meetTipDrawn }; }, tipIds: TIP_IDS,   // SPEC-127: the tip up { id, t, text } or null; what this frame drew of it { rect, mark }
     GLOVES, KISSES, get shopLayout() { return ui.shopLayout; },                         // SPEC-007
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
     showCard: openLevelCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,

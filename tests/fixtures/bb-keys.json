@@ -92,6 +92,7 @@
  "lessonMarks": "getter",
  "meetTip": "getter",
  "meetTipDrawn": "getter",
+ "tipIds": "value",
  "errorLog": "getter",
  "events": "getter",
  "fastTarget": "function",
