@@ -1155,3 +1155,20 @@ test("leaving a practice through the Oops card keeps the world the kid was in", 
   await page.click("#oops button:has-text('Home')");
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.world, window.__bb.level, window.__bb.tutorial])).toEqual(["home", "field", 3, null]);
 });
+
+// SPEC-126 AC 10: the client draws "Super!" from the core's hint event: for a finished step, not for one that timed out
+test("a finished lesson step shows Super! once; a step that times out does not", { tag: "@fast" }, async ({ simPage: page }) => {
+  const r = await page.evaluate(() => {
+    const b = window.__bb, T = b.CFG.TUTORIAL;
+    const supers = () => b.texts.filter(t => t.text === b.I18N.en.tut.super).length;
+    b.mode = "home"; b.openTutorial("map", "game1");
+    b.game.tut.t = T.stepMax; b.update(1 / 60);
+    const timedOut = [b.game.tut.step, supers()];
+    // a hug from behind: the two steps left of the hugging part end together
+    const big = b.big, p = b.littles[0];
+    Object.assign(p, { x: big.x - Math.cos(big.dir) * (big.r + p.r), y: big.y - Math.sin(big.dir) * (big.r + p.r) });
+    b.update(1 / 60);
+    return { timedOut, done: [b.game.tut.step, supers()] };
+  });
+  expect(r).toEqual({ timedOut: [2, 0], done: [4, 1] });
+});

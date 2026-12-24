@@ -307,7 +307,7 @@ export function update(dt) {
   if (G.tutorialGame) {                                     // SPEC-126: the lesson's step; a new one tells the client
     const before = G.tut.step;
     updateTutorial(dt);
-    if (G.tut.step !== before) emit("hint", { kind: "practice", slot: G.littles[0].slot, step: G.tut.step });
+    if (G.tut.step !== before) emit("hint", { kind: "practice", slot: G.littles[0].slot, step: G.tut.step, done: G.tut.done[before - 1] });   // done: the finished step's action worked
   }
   if (!winDecided()) { updateDanger(dt); updateResting(dt); }   // SPEC-067: once the win is decided (hug's end, kind walk, rain wait) the clock stops: no throw-out of Dad's house, no way home, no rest timer
   updateItems(dt);

@@ -60,8 +60,9 @@ const cellPoint = (/** @type {number[]} */ c) => ({ x: c[0] * CELL, y: c[1] * CE
 // a place `gap` px behind a Dad who looks along dir
 const behindDad = (dir, gap) => { const d = G.big.r + player().r + gap; return { x: G.big.x - Math.cos(dir) * d, y: G.big.y - Math.sin(dir) * d }; };
 const faceAway = () => { G.tut.face = angleFrom(player(), G.big); };
-const happened = (type, result) => eventsSince(G.tut.from).some(e => e.type === type && e.result === result);
+const happened = type => eventsSince(G.tut.from).some(e => e.type === type);
 const hugged = () => G.stats.playerHugs > 0;
+const kissedDad = () => eventsSince(G.tut.from).some(e => e.type === "kiss" && e.result === "hit" && e.who === 0);   // the player's own kiss
 const snuck = () => {
   const p = player(), near = G.big.r + p.r + CFG.TUTORIAL.nearCells * CELL;
   return hugged() || (p.state === "ok" && dist(p, G.big) < near && angDiff(G.big.dir, angleFrom(G.big, p)) > CFG.BEHIND_ANGLE);
@@ -92,13 +93,13 @@ const WALK = { hears: all, pushes: all, botHugs: false };
 /** @type {Step[]} */
 const STEPS = [
   PLAIN,
-  { ...STILL, enter: faceAway, target: () => cellPoint(CFG.TUTORIAL_LOOK.runTo), done: () => dist(player(), cellPoint(CFG.TUTORIAL_LOOK.runTo)) <= CFG.TUTORIAL.markR * CELL },
+  { ...STILL, enter: faceAway, target: () => cellPoint(CFG.TUTORIAL_LOOK.runTo), done: () => hugged() || dist(player(), cellPoint(CFG.TUTORIAL_LOOK.runTo)) <= CFG.TUTORIAL.markR * CELL },
   { ...STILL, enter: faceAway, hears: l => l === player() && G.tut.heard < CFG.TUTORIAL.hearMax, alert: true, target: () => behindDad(G.tut.face, CELL / 2), done: snuck },
   { ...STILL, target: () => behindDad(G.big.dir, 2), done: hugged },
   { ...STILL, pose: baitPose, pushes: baiting, target: () => spot(friend()), done: () => G.tut.fell && friend().state === "ok" },
   { ...WALK, items: "banana", target: nearestBanana, done: () => happened("slip") },
   { ...STILL, enter: () => { G.items = []; }, pose: () => ({ face: angleFrom(G.big, player()), bait: null }), refill: true,
-    target: () => spot(G.big), done: () => happened("kiss", "hit") },
+    target: () => spot(G.big), done: kissedDad },
   { ...WALK, botHugs: true, items: "mixed", enter: startSolo, done: () => G.big.hp <= 0 }
 ];
 const now = () => STEPS[G.tut.step];
@@ -138,19 +139,15 @@ function standUp(dt) {
     emit("pop", { key: "back", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
   }
 }
-function cheer() {
-  const p = player();
-  emit("pop", { key: "superStep", args: [], x: p.x, y: p.y - 64, color: "#fde047" });
-  emit("burst", { kind: "star", x: p.x, y: p.y - 10, n: 16, color: "#fde047" });
-  emit("sfx", { name: "star", slot: p.slot });
-}
-// the step is over when its action worked (the last one: the win is on) — or, before the last, after stepMax: nobody gets stuck
+// the step is over when its action worked (the last one: the win is on) — or, before the last, after stepMax: nobody gets stuck. Steps whose
+// action is done already end in the same step of the game, so the client hears of them once
 function advance() {
-  const t = G.tut, step = t.step;
-  if (!t.done[step - 1] && now().done()) {
-    t.done[step - 1] = true;
-    if (step < LAST) { cheer(); enterStep(step + 1); }
-  } else if (step < LAST && t.t >= CFG.TUTORIAL.stepMax) enterStep(step + 1);
+  const t = G.tut;
+  if (t.step < LAST && t.t >= CFG.TUTORIAL.stepMax && !now().done()) { enterStep(t.step + 1); return; }
+  while (!t.done[t.step - 1] && now().done()) {
+    t.done[t.step - 1] = true;
+    if (t.step < LAST) enterStep(t.step + 1);
+  }
 }
 // every step of the lesson, after the contacts and the rescues
 export function updateTutorial(dt) {

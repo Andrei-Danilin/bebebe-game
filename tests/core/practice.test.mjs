@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CELL, CFG, autopilot, createGame, inSafe, step, withGame } from "../../src/core/index.js";
+import { logEvent } from "../../src/core/events.js";
 
 const DT = CFG.STEP, T = CFG.TUTORIAL;
 const newLesson = (seed = 17) => createGame({ world: "park", n: 1, seed, practice: 1, slots: [{ slot: "p1", kind: "player" }] });
@@ -26,7 +27,8 @@ function skipTo(g, n) {
   while (g.tut.step < n) { g.tut.t = T.stepMax; step(g, DT); }
   return g;
 }
-const supers = g => g.fx.filter(e => e.type === "pop" && e.key === "superStep").length;
+// the hint events: [step that starts, did the finished one's action work] — the client draws its "Super!" from it
+const hints = g => g.fx.filter(e => e.type === "hint" && e.kind === "practice").map(e => [e.step, e.done]);
 const downs = g => g.events.filter(e => e.type === "down").map(e => e.who);
 const paid = g => ["coins", "spent", "result", "win"].filter(type => g.events.some(e => e.type === type));
 
@@ -47,7 +49,7 @@ test("the lesson starts at step 1: one player and one bot, Dad on the meadow wit
   assert.equal(g.tutorialInv.kisses, T.kisses);
 });
 
-test("step 1, run: Dad notices nothing; on the target the step is over, with a Super! pop, a sound, a burst and the hint event", () => {
+test("step 1, run: Dad notices nothing; on the target the step is over, and the hint event says the action worked", () => {
   const g = newLesson(), dad = [g.big.x, g.big.y, g.big.dir];
   place(g.littles[0], g.big.x + 60, g.big.y);   // right in front of him, running
   run(g, 1, undefined, gm => press(gm, 0, gm.littles[0].y > gm.big.y ? -1 : 1));
@@ -56,9 +58,17 @@ test("step 1, run: Dad notices nothing; on the target the step is over, with a S
   place(g.littles[0], g.tut.target.x - 3 * CELL, g.tut.target.y);
   g.fx.length = 0;
   assert.ok(run(g, 3, () => g.tut.step === 2, toward(gm => gm.tut.target)));
-  assert.deepEqual([g.tut.done[0], supers(g)], [true, 1]);
-  assert.ok(g.fx.some(e => e.type === "sfx" && e.name === "star") && g.fx.some(e => e.type === "burst" && e.kind === "star"));
-  assert.deepEqual(g.fx.filter(e => e.type === "hint").map(e => [e.kind, e.step]), [["practice", 2]]);
+  assert.equal(g.tut.done[0], true);
+  assert.deepEqual(hints(g), [[2, true]]);
+});
+
+test("step 1 is also done by a hug: steps 1-3 end together, with one hint event", () => {
+  const g = newLesson(), [p] = g.littles;
+  Object.assign(p, behind(g, g.big.r + p.r));
+  g.fx.length = 0;
+  run(g, 0.2);
+  assert.deepEqual([g.tut.step, g.tut.done.slice(0, 4)], [4, [true, true, true, false]]);
+  assert.deepEqual(hints(g), [[4, true]]);
 });
 
 // at step 2, the player left of Dad (behind him), 4 cells away, everything calm
@@ -164,6 +174,13 @@ test("step 6, kiss: Dad faces the player and pushes nobody, the kisses never run
   assert.equal(g.tut.done[5], true);
 });
 
+test("step 6 is done by the player's kiss, not by the bot's", () => {
+  const g = skipTo(newLesson(), 6);
+  withGame(g, () => logEvent("kiss", { who: 1, result: "hit" }));
+  run(g, CFG.STEP);
+  assert.deepEqual([g.tut.step, g.tut.done[5]], [6, false]);
+});
+
 test("step 7, alone: soloHearts hearts, the bot may hug, items lie, no target; the last heart gone — practiceWin, nothing paid", () => {
   const g = skipTo(newLesson(), 7), [p] = g.littles;
   assert.deepEqual([g.big.hp, g.big.maxHp, g.tut.target, g.tutorialInv.kisses], [T.soloHearts, T.hearts, null, T.kisses]);
@@ -199,14 +216,17 @@ test("hearts never fall below soloHearts before step 7 (hugs and kisses)", () =>
   }
 });
 
-test("stepMax moves every step 1–6 on, without a Super!: an idle player reaches step 7, and the last step never times out", () => {
+test("stepMax moves every step 1–6 on, not as done: an idle player reaches step 7, and the last step never times out", () => {
   const g = newLesson(), seen = [1];
+  g.fx.length = 0;
   run(g, 6 * T.stepMax + 1, () => g.tut.step === 7, gm => { if (gm.tut.step !== seen.at(-1)) seen.push(gm.tut.step); });
   assert.deepEqual([...seen, g.tut.step].filter((s, i, a) => s !== a[i - 1]), [1, 2, 3, 4, 5, 6, 7]);
   assert.ok(g.stats.time <= 6 * T.stepMax + 1);
+  assert.deepEqual(hints(g).map(h => h[0]), [2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(hints(g).filter(h => h[0] !== 6).map(h => h[1]), [false, false, false, false, false], "only step 5 may end by itself: Dad walks and can slip on a banana");
   g.fx.length = 0;
   run(g, T.stepMax + 5);
-  assert.deepEqual([g.tut.step, g.phase, supers(g)], [7, "play", 0]);
+  assert.deepEqual([g.tut.step, g.phase, hints(g)], [7, "play", []]);
 });
 
 test("both down stand up in every step: the lesson cannot be lost", () => {

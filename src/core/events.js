@@ -35,7 +35,7 @@ export function clearEvents(g = G) { g.events.length = 0; g.eventsHead = 0; }
 // SPEC-012: an effect for the client (it plays it as today): sfx { name, slot? } (SPEC-047: a sound of assets/audio or an old beep; slot — who made it:
 // a Little One's slot or "big" — the client plays the sounds of slots that are not on this device quieter), burst { kind, x, y, n, color }, pop { key, args, x,
 // y, color, meaning } (an I18N key and its arguments — key null: args[0] is the text itself, a number or a sign), shake { t },
-// wave { x, y, r } (a wide push ring), hint { kind: "kit" | "kitOff" | "heard" | "practice", slot, step }, mood { level }
+// wave { x, y, r } (a wide push ring), hint { kind: "kit" | "kitOff" | "heard" | "practice", slot, step, done }, mood { level }
 /** @param {string} type @param {object} [data] */
 export function emit(type, data) { if (G.fx) G.fx.push({ type, ...data }); }
 // SPEC-012: the events the client acts on — coins (a star), spent (a kiss, a kit, a glove charge), result (a level
