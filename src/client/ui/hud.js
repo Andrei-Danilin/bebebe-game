@@ -6,12 +6,13 @@ import { clamp } from "../../core/util.js";
 import { canAct, inSafe } from "../../core/world.js";
 import { L } from "../../i18n.js";
 import { art, artInset, HEART_ART } from "../art.js";
-import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pauseGame, pressKiss, pressKit } from "../level.js";
+import { bannerAlpha, canKitNow, gloveLeft, kitHintOn, myHeroes, pauseGame, pressKiss, pressKit } from "../level.js";
 import { chipName } from "../devices.js";
 import { foundBannerOn } from "../finds.js";
 import { LOOK } from "../look.js";
 import { nameOf, typedName } from "../names.js";
 import { P_COLORS } from "../outfits.js";
+import { drawMeetPicture, meetTipOn, meetTipText } from "../tips.js";
 import { CSS_W, ctx, fullscreenShown, isTouch, OUT, PHONE, UH, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { camHero, toScreen } from "../three/camera.js";
@@ -116,8 +117,8 @@ export function drawHUD(t) {
   });
   if (kitHintOn()) drawKitHint(UW / 2 - 230, UH - 58 - resting.length * 44, 460, 38, 14, () => {}, 18, 9);   // над плашками «отдыхает»
   // SPEC-019: ещё выше; в первые секунды на сенсорном экране — и над подписью «води пальцем»
-  if (heardHintOn()) drawHeardHint(UW / 2 - 300, UH - 20 - (resting.length + (kitHintOn() ? 1 : 0)) * 44 - (isTouch && swipeNoteOn() ? 30 : 0), 600, 18, 12, 12);
-  if (tutorialHintOn()) ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), UW / 2 - 300, UH - 20, 600, 18, 12, 12);   // SPEC-029
+  if (noticeOn()) drawNotice({ x: UW / 2 - 300, bottom: UH - 20 - (resting.length + (kitHintOn() ? 1 : 0)) * 44 - (isTouch && swipeNoteOn() ? 30 : 0), w: 600, size: 18, min: 12, pad: 12 }, LOOK.TIP_LOOK.pic);
+  if (tutorialHintOn()) ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), { x: UW / 2 - 300, bottom: UH - 20, w: 600, size: 18, min: 12, pad: 12 });   // SPEC-029
 }
 
 // ---------- SPEC-042: the school bell in the HUD ----------
@@ -167,7 +168,6 @@ export function drawFreeze(cx, y, w, h, r, size, min, phone = false) {
 
 // Подсказка «Нажми 🩹» (SPEC-007): видна KIT_HINT_TIME сек, пока упавший игрок может встать спасалкой.
 // Без сенсорного экрана — ещё и клавиша этого игрока: Q (игрок 2 вдвоём — Shift справа)
-export const kitHintOn = () => mode === "play" && ui.kitHintT > 0 && canKitNow(G.littles[ui.kitHintPi]);
 const kitHintText = () => L().kitHint + (PHONE || isTouch ? "" : ` (${G.players === 2 && ui.kitHintPi === 1 ? L().kitKey2 : L().kitKey1})`);
 export function drawKitHint(x, y, w, h, r, note, size, min) {
   const text = kitHintText();
@@ -179,23 +179,30 @@ export function drawKitHint(x, y, w, h, r, note, size, min) {
 
 // Подсказка «Папа услышал топот!» (SPEC-019): видна HEAR_HINT_TIME сек после первого за уровень поворота на топот игрока.
 // Без сенсорного экрана — клавиша этого игрока (левый Shift; вдвоём у игрока 2 — «/»), иначе — про джойстик
-export const heardHintOn = () => mode === "play" && (ui.heardHintT > 0 || foundBannerOn());   // SPEC-076: "Found it!" takes the place of this plate while it is up
+export const heardHintOn = () => mode === "play" && !meetTipOn() && (ui.heardHintT > 0 || foundBannerOn());   // SPEC-076: "Found it!" takes the place of this plate while it is up
 const heardKey = () => G.players === 2 && ui.heardHintPi === 1 ? L().heardKey2 : L().heardKey1;
 export function heardHintText() {
   if (foundBannerOn()) return L().foundIt;
   return PHONE || isTouch ? L().heardHintTouch(L().tiptoeTap) : L().heardHint(heardKey());
 }
-// плашка нижним краем на bottom, до двух строк (мерка с LOOK.TEXT_TEST_SCALE, не мельче min); → кегль
-export function drawHeardHint(x, bottom, w, size, min, pad) {
-  ui.heardHintRect = hintPlate("heardHint", heardHintText(), x, bottom, w, size, min, pad);
-  return ui.heardHintRect.size;
+// SPEC-127: the one plate of this place — the tip at a first meeting, else "Dad heard you" / "Found it!"
+export const noticeOn = () => meetTipOn() || heardHintOn();
+// draws it in `box` (hintPlate's; `pic`: the size of a tip's picture) → the font size
+export function drawNotice(box, pic) {
+  if (!meetTipOn()) return (ui.heardHintRect = hintPlate("heardHint", heardHintText(), box)).size;
+  ui.meetTipDrawn.rect = hintPlate("meetTip", meetTipText(), { ...box, picture: { size: pic, draw: drawMeetPicture } });
+  return ui.meetTipDrawn.rect.size;
 }
-// плашка подсказки (SPEC-019; SPEC-029: и подсказки тренировки): нижним краем на bottom, до двух строк; → { x, y, w, h, text, rows, size }
-export function hintPlate(id, text, x, bottom, w, size, min, pad) {
-  const b = noteRows(text, size, min, w - 2 * pad, 2), lh = b.sz * 1.2, h = b.rows.length * lh + pad, y = bottom - h;
+// плашка подсказки (SPEC-019; SPEC-029: и подсказки тренировки): нижним краем на bottom, до двух строк (мерка с LOOK.TEXT_TEST_SCALE, не мельче min);
+// picture { size, draw(x, y, size) } (SPEC-127) — картинка слева от слов; → { x, y, w, h, text, rows, size }
+export function hintPlate(id, text, { x, bottom, w, size, min, pad, picture = null }) {
+  const side = picture ? picture.size + pad : 0;
+  const b = noteRows(text, size, min, w - 2 * pad - side, 2), lh = b.sz * 1.2, h = Math.max(b.rows.length * lh, picture?.size ?? 0) + pad, y = bottom - h;
   platePicture({ x, y, w, h, r: Math.min(pad * 1.4, h / 2), fill: "rgba(255,250,235,.95)" });
   ctx.font = `800 ${b.sz}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#7c3aed";
-  b.rows.forEach((q, i) => fillT(q, x + w / 2, y + pad / 2 + lh * (i + 0.5)));
+  const cx = x + (w + side) / 2, top = y + (h - b.rows.length * lh) / 2, wide = Math.max(...b.rows.map(textW));
+  b.rows.forEach((q, i) => fillT(q, cx, top + lh * (i + 0.5)));
+  if (picture) picture.draw(cx - wide / 2 - side + picture.size / 2, y + h / 2, picture.size);
   ui.hudRects.push({ id, x, y, w, h });
   return { x, y, w, h, text, rows: b.rows, size: b.sz };
 }
@@ -299,7 +306,7 @@ export function placePhoneBanner(tiers, h) {
     return segs.reduce((best, sg) => sg[1] - sg[0] > best[1] - best[0] ? sg : best, [0, 0]);
   };
   // низ: над подсказкой «проведи пальцем» и плашками «отдыхает» (они по всей ширине слева от кнопок)
-  const low = ui.hudRects.filter(r => r.id === "hint" || r.id === "rest" || r.id === "kitHint" || r.id === "heardHint").reduce((v, r) => Math.min(v, r.y - gap), UH - m);
+  const low = ui.hudRects.filter(r => r.id === "hint" || r.id === "rest" || r.id === "kitHint" || r.id === "heardHint" || r.id === "meetTip").reduce((v, r) => Math.min(v, r.y - gap), UH - m);
   const bands = [{ from: phoneTopBar() + gap, to: mid - h, dir: 1 }, { from: low - h, to: mid, dir: -1 }];
   if (hr && hr.y + hr.h / 2 < mid) bands.reverse();          // герой в верхней половине — сначала низ
   for (const texts of tiers) for (const bd of bands) {

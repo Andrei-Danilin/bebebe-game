@@ -61,6 +61,7 @@ import { mapGroup } from "./three/mapstate.js";
 import { syncTrick3D, trickMeshes } from "./three/tricks3d.js";
 import { coins } from "./three/pools.js";
 import { findsInfo } from "./finds.js";
+import { meetTipText } from "./tips.js";
 import { findMeshes } from "./three/finds3d.js";
 import { snakeMeshes } from "./three/snake3d.js";
 import { dadPose } from "./three/sync.js";
@@ -124,7 +125,7 @@ function secretFire(id, slot) {
 // SPEC-023: в sim ничего не рисуется — состояние, которое заполняют drawUI / 3D, устарело или пусто. Чтение бросает
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
 const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
-  "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "snakeMeshes", "dadPose", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "lessonMarks", "downDrawn", "stickMarks",
+  "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "snakeMeshes", "dadPose", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "lessonMarks", "meetTipDrawn", "downDrawn", "stickMarks",
   "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "settingsInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "extra3D", "extrasSheet", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
   "portraitHeadroom", "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
@@ -325,7 +326,7 @@ export function installDebug() {
     // SPEC-032: the language screen of the first launch (open it, pick a language or the highlighted one), its names and highlight
     openLangScreen, chooseLang, LANG_NAMES, get langSel() { return ui.langSel; },
     get heardHint() { return heardHintOn() ? { text: heardHintText(), pi: ui.heardHintPi, rect: ui.heardHintRect && { ...ui.heardHintRect, rows: [...ui.heardHintRect.rows] } } : null; },
-    get stickMarks() { return ui.stickMarks.map(q => ({ ...q })); }, get tapLines() { return [...tapLines]; },
+    get stickMarks() { return ui.stickMarks.map(q => ({ ...q })); }, get tapLines() { return [...tapLines]; }, get meetTip() { return ui.meetTip ? { id: ui.meetTip.id, t: ui.meetTip.t, text: meetTipText() } : null; }, get meetTipDrawn() { return { ...ui.meetTipDrawn }; },   // SPEC-127: the tip up { id, t, text } or null; what this frame drew of it { rect, mark }
     GLOVES, KISSES, get shopLayout() { return ui.shopLayout; },                         // SPEC-007
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
     showCard: openLevelCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,

@@ -26,6 +26,8 @@ import { lessonDue } from "./tutorial-data.js";
 
 // a kiss or a kit needs the play screen too (pause: the client does not step the game, and the buttons do nothing)
 export const canKitNow = l => mode === "play" && canUseKit(l);
+// SPEC-007: the "Press 🩹" hint is up (its time runs in fx.js, the kid can still get up with a kit)
+export const kitHintOn = () => mode === "play" && ui.kitHintT > 0 && canKitNow(G.littles[ui.kitHintPi]);
 // the Little Ones THIS DEVICE plays: online, his one hero (the view game's slot — the other kids are drawn from the Room); otherwise the first G.players kids. The buttons, badges
 // and hints of the HUD read the kid they are for from here — never littles[0]. Online with no hero of this device on screen (the result screen: onlineSlot is -1 while onlinePlay is still true) — none
 export const myHeroes = () => (ui.onlinePlay ? (ui.onlineSlot >= 0 && G.littles[ui.onlineSlot] ? [G.littles[ui.onlineSlot]] : []) : G.littles.slice(0, G.players));

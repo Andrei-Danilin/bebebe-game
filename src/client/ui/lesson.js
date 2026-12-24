@@ -7,6 +7,7 @@ import { KEYS_ONE, KISS_KEY, stickR, TIPTOE_KEYS } from "../devices.js";
 import { LOOK } from "../look.js";
 import { ctx, isTouch, PHONE, UH, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
+import { meetTipTarget } from "../tips.js";
 import { toScreen } from "../three/camera.js";
 import { tutorialHintOn } from "../tutorial-data.js";
 import { artOr, drawArtFit } from "./artdraw.js";
@@ -22,16 +23,25 @@ const size = (desk, phone) => (PHONE ? cpx(phone) : desk);
 const deviceKind = () => ui.device ?? (isTouch ? "touch" : "keys");
 
 // where the arrow of target o lies: over it, or under its ring (pointing up) when the row says so or it would be under the top bar
-function arrowAt(o) {
-  const L = LOOK.LESSON_LOOK, s = size(L.arrow, L.phoneArrow), top = toScreen(o.x, o.y, row().arrowH * CELL);
-  const under = !!row().under || top.y - s * (L.tall + L.bounce) < (PHONE ? phoneTopBar() : L.topBar);
-  return { ...(under ? toScreen(o.x, o.y + row().ring * CELL) : top), s, under };
+function arrowAt(o, target) {
+  const L = LOOK.LESSON_LOOK, s = size(L.arrow, L.phoneArrow), top = toScreen(o.x, o.y, target.arrowH * CELL);
+  const under = !!target.under || top.y - s * (L.tall + L.bounce) < (PHONE ? phoneTopBar() : L.topBar);
+  return { ...(under ? toScreen(o.x, o.y + target.ring * CELL) : top), s, under };
 }
 // drawn before the names and the HUD: they lie over it
 export function drawLessonTarget(t) {
-  const o = shown() ? G.tut.target : null;
-  if (!o) return;
-  const L = LOOK.LESSON_LOOK, { ring, item } = row(), r = ring * CELL * (1 + L.pulse * wave(t, L.period));
+  if (shown() && G.tut.target) drawTarget(G.tut.target, row(), t);
+}
+// SPEC-127: the same ring and arrow at the sticker of a first-meeting tip
+export function drawTipTarget(t) {
+  const mark = meetTipTarget();
+  if (!mark) return;
+  drawTarget(mark.o, mark.row, t);
+  ui.meetTipDrawn.mark = toScreen(mark.o.x, mark.o.y);
+}
+// a pulsing ring at o with a bouncing arrow; target: { ring, arrowH, item?, under? } (LOOK.LESSON_LOOK.steps)
+function drawTarget(o, target, t) {
+  const L = LOOK.LESSON_LOOK, { ring, item } = target, r = ring * CELL * (1 + L.pulse * wave(t, L.period));
   ctx.beginPath();
   for (let i = 0; i <= L.points; i++) {
     const a = i / L.points * Math.PI * 2, p = toScreen(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r);
@@ -44,7 +54,7 @@ export function drawLessonTarget(t) {
     const c = toScreen(o.x, o.y);
     drawArtFit(item, c.x, c.y, px(L.item));
   }
-  const at = arrowAt(o), away = at.s * L.bounce * (1 + wave(t, L.period / 2)) / 2, up = at.under ? -1 : 1;
+  const at = arrowAt(o, target), away = at.s * L.bounce * (1 + wave(t, L.period / 2)) / 2, up = at.under ? -1 : 1;
   ctx.beginPath();
   for (const [dx, dy] of L.shape) ctx.lineTo(at.x + dx * at.s, at.y + up * (dy * at.s - away));
   ctx.closePath(); fillStroke(L.color, L.line, L.edge);
@@ -55,7 +65,7 @@ function pointAt(o) {
   const p = toScreen(o.x, o.y), hidden = [...phoneOccluders(), ...ui.buttons, ...ui.hudRects];
   const seen = inView(p, hidden);
   if (!seen) drawEdgeArrows([{ kind: "lesson", o }], hidden);
-  return { x: p.x, y: p.y, onScreen: inView(p, []), edge: !seen, below: arrowAt(o).under };
+  return { x: p.x, y: p.y, onScreen: inView(p, []), edge: !seen, below: arrowAt(o, row()).under };
 }
 
 // ---------- the control cue ----------

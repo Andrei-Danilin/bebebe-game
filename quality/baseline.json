@@ -607,9 +607,7 @@
       "src/client/ui/hud.js": {
         "drawBellHud": 9,
         "drawFreeze": 8,
-        "drawHeardHint": 6,
-        "drawKitHint": 8,
-        "hintPlate": 8
+        "drawKitHint": 8
       },
       "src/client/ui/level-preview.js": {
         "drawLevelPreview": 6
