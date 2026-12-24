@@ -123,7 +123,7 @@ function secretFire(id, slot) {
 // SPEC-023: в sim ничего не рисуется — состояние, которое заполняют drawUI / 3D, устарело или пусто. Чтение бросает
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
 const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
-  "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "snakeMeshes", "dadPose", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
+  "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "snakeMeshes", "dadPose", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "lessonMarks", "downDrawn", "stickMarks",
   "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "settingsInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "extra3D", "extrasSheet", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
   "portraitHeadroom", "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
@@ -304,7 +304,7 @@ export function installDebug() {
     get bubbleTextOff() { return ui.bubbleTextOff; }, set bubbleTextOff(v) { ui.bubbleTextOff = !!v; }, storyPx,
     get textOverflows() { return ui.textOverflows.map(q => ({ ...q })); }, get rotateShown() { return ui.rotateShown; }, get bannerRect() { return ui.bannerRect && { ...ui.bannerRect }; },
     get minimap() { return ui.mmShown ? { x: mmState.x, y: mmState.y, w: mmState.w, h: mmState.h, alpha: mmState.alpha, baseDraws: mmDraws, paints: mmPaints, markers: mmState.markers.slice(0, mmCount).map(m => ({ ...m })) } : null; },
-    get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get cards() { return ui.cards.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
+    get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get lessonMarks() { return ui.lessonMarks && structuredClone(ui.lessonMarks); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get cards() { return ui.cards.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
     get sticks() { return [...sticks].map(([id, s]) => ({ id, ...s })); },
     // слой интерфейса: размер в UI px, размер холста в CSS px, scale = CSS px на UI px (SPEC-005)
     get fitCount() { return fitCount; }, rotateWall, get updateReady() { return updateReady(); }, get updateChecks() { return updateChecks(); }, get appUpdateNow() { return appUpdateNow(); }, setAppUpdateNow, get appUpdateHome() { return appUpdateHome(); }, setAppUpdateHome, get appUpdateWaiting() { return appUpdateWaiting(); }, setAppUpdateWaiting,   // SPEC-061: the app's Update now state (phase and percent, app-update.js; appUpdateWaiting = the home note's bundle waits); how many times fit() rebuilt the canvases; the "turn your device" test

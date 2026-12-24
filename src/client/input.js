@@ -8,7 +8,7 @@ import { goBack, nextLang, toggleMusic, toggleSound } from "./flow.js";
 import { openStory, sceneNext, scenePrev, sceneSkip, setStoryPage, storyBackKey, storyStep, watchChapter } from "./scenes.js";
 import { setMode } from "./nav.js";
 import { LOOK } from "./look.js";
-import { activeStick, closeNameInput, nameInput, stickR, sticks, afterFit } from "./devices.js";
+import { activeStick, closeNameInput, nameInput, stickR, sticks, afterFit, KEYS_ONE, KISS_KEY, TIPTOE_KEYS } from "./devices.js";
 import { randomOutfit } from "./outfits.js";
 import { closeNewItems, tryNewItems } from "./rewards.js";
 import { canvas, PHONE, rotateWall, setAfterFit, simMode, UH, UW } from "./screen.js";
@@ -77,7 +77,7 @@ const actionsOf = () => ({   // (built at each press: the pad numbers are read f
     { keys: ["KeyR"], pad: [2], when: inLooks, act: () => randomOutfit("p1") }, { pad: [3], when: () => inLooks() && !PHONE, act: () => randomOutfit("p2") }],
   play: [   // P / Start — pause; a kiss: E (one player: Space too; two players: player 2 Enter) / X; a kit: Q (player 2 right Shift) / Y — the pad of player n presses for player n
     { keys: ["KeyP"], pad: [9], act: pauseGame },
-    { keys: ["KeyE"], act: () => pressKiss(0) }, { keys: ["Space"], when: () => G.players === 1, act: () => pressKiss(0) }, { keys: ["Enter", "NumpadEnter"], when: () => G.players !== 1, act: () => pressKiss(1) },
+    { keys: [KISS_KEY], act: () => pressKiss(0) }, { keys: ["Space"], when: () => G.players === 1, act: () => pressKiss(0) }, { keys: ["Enter", "NumpadEnter"], when: () => G.players !== 1, act: () => pressKiss(1) },
     { keys: ["KeyQ"], act: () => pressKit(0) }, { keys: ["ShiftRight"], when: () => G.players === 2, act: () => pressKit(1) },
     { pad: [LOOK.PAD_KISS], when: padPlays, act: (b, pad) => pressKiss(padPlayer(pad)) }, { pad: [LOOK.PAD_KIT], when: padPlays, act: (b, pad) => pressKit(padPlayer(pad)) }],
   pause: [   // P / Start / A — continue, Q / B — the map (in the practice: skip it, SPEC-029)
@@ -173,14 +173,16 @@ export function pollPads() {
 let levelNo = 0, levelGame = null;
 const levelToken = () => { if (G !== levelGame) { levelGame = G; levelNo++; } return levelNo; };
 function usePad(pi) { if (mode === "play") padSlots[pi].usedIn = levelToken(); }
-function steerPad(pi, x, y) { const s = padSlots[pi]; s.x = x; s.y = y; if (x || y) usePad(pi); }
+function steerPad(pi, x, y) { const s = padSlots[pi]; s.x = x; s.y = y; if (x || y) { ui.device = "pad"; usePad(pi); } }
 // a pad gone during play: pause if a player lost the controller he plays with (two players: the pad of player 1 or 2; one player: the last pad)
 function padLost(pi) {
+  if (!padSlots.some(s => s.connected)) ui.device = null;
   if (mode !== "play" || padSlots[pi].usedIn !== levelToken()) return;
   if (G.players === 1 ? !padSlots.some(s => s.connected) : pi < G.players) pauseGame();   // SPEC-068: an online level asks "Leave the room?" instead
 }
 function onPadButton(b, pad = 0) {
   if (nameInput || artHolding()) return;   // SPEC-048: nothing while a screen change waits for its pictures
+  ui.device = "pad";
   usePad(pad);
   if (cardOpen()) {                         // SPEC-025: a card over the game — D-pad ←/→ pick its button, A / Start press it, nothing else
     if (cardStep(b)) { /* a D-pad direction: the highlight moves, a long text scrolls */ }
@@ -193,17 +195,11 @@ function onPadButton(b, pad = 0) {
   if (ring) pressRing(ring[1], b); else fire(actionsOf()[inputMode()] ?? [], "pad", b, pad);
 }
 
-// SPEC-019: на цыпочках с клавиатуры: один игрок — любой Shift (в подсказке — левый: правый Shift в Windows — залипание);
-// двое — игрок 1 левый Shift, игрок 2 «/» (клавиша слева от правого Shift; на русской раскладке «.»). Не Ctrl: с ним клавиши
-// игрока 1 — сочетания браузера (Ctrl+W закрывает вкладку). Правый Shift остаётся спасалкой игрока 2.
-const TIPTOE_KEYS = [["ShiftLeft", "ShiftRight"], ["ShiftLeft"], ["Slash"]];
 const tiptoeKey = pi => (G.players === 1 ? TIPTOE_KEYS[0] : TIPTOE_KEYS[pi + 1] || []).some(k => keys.has(k));
 // Длина вектора — доля скорости. Геймпад: наклон t < TIPTOE_MAX — на цыпочках (до TIPTOE_MULT), больше — бегом (t); Shift — не быстрее TIPTOE_MULT.
 // Экранный стик (SPEC-093): любой наклон за мёртвой зоной — бегом на полной скорости, на цыпочках — только кнопка 👣. Автопилот — как есть (его длина и есть доля скорости).
 // SPEC-011 / SPEC-012: ввод игрока l с устройств (клавиши, Shift — на цыпочках; геймпады; джойстики касаний) — в
 // слот игрока (fillInputs); автопилот добавляет игра
-// the keys of player pi (one player: WASD and the arrows; two: WASD and the arrows each); a test may give a Little One its own l.controls
-const KEYS_ONE = Object.freeze({ up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] });
 const KEYS_TWO = Object.freeze([{ up: ["KeyW"], down: ["KeyS"], left: ["KeyA"], right: ["KeyD"] }, { up: ["ArrowUp"], down: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"] }]);
 const NO_KEYS = Object.freeze({ up: [], down: [], left: [], right: [] });
 const controlsOf = l => l.controls || (G.players === 1 ? (l.id === 0 ? KEYS_ONE : NO_KEYS) : KEYS_TWO[l.id] || NO_KEYS);
@@ -252,10 +248,19 @@ function tapAway(hit) {
   closeNameInput(spent);
   return spent;
 }
+// SPEC-126: the device in use (the lesson's control cue shows its controls); a mouse says nothing
+function noteDevice(e) {
+  if (e.type === "keydown" && !nameInput) ui.device = "keys";
+  else if (e.type === "pointerdown" && e.pointerType !== "mouse") ui.device = "touch";
+}
+// before every handler: the 2D layer is drawn again (SPEC-099: it shows what an input changed in its next frame, cadence.js uiCadence), the device is noted
+function watchInput() {
+  for (const type of ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel"]) window.addEventListener(type, e => { ui.redraw = true; noteDevice(e); }, { capture: true, passive: true });
+}
 // called once by main.js, in the start order of the one-file game
 export function initInput() {
   setAfterFit(afterFit);                                      // SPEC-039: fit() keeps the name input in place (the hook, so screen.js imports no input)
-  for (const type of ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel"]) window.addEventListener(type, () => { ui.redraw = true; }, { capture: true, passive: true });   // SPEC-099: the 2D layer shows what an input changed in its next frame (cadence.js uiCadence)
+  watchInput();
   window.addEventListener("keydown", e => {
     if (nameInput) return;                     // печатают имя: игровые клавиши (WASD, M, L, Esc…) не трогаем
     if (cardOpen()) {                          // SPEC-025: a card over the game — keys do not reach the game; Enter / Space press the card

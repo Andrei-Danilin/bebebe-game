@@ -55,6 +55,8 @@ export const ui = {
   homeBack: /** @type {null | (() => void)} */ (null),   // SPEC-033: back.js sets it
   kitHintRect: null,
   heardHintRect: null,
+  device: null,             // SPEC-126: the device in use: "touch", "keys", "pad"; null — not used yet
+  lessonMarks: null,        // SPEC-126: what this frame drew of the lesson's target and control cue
   tutorialHintRect: null,   // the tutorial hint plates of this frame (drawing)
   // баннер уровня: при перезапуске < BANNER_REPEAT сек не повторяется
   banner: null,

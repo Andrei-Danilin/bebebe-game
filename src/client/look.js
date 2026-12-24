@@ -55,6 +55,12 @@ export const LOOK = {
     dots: { star: 3.5, item: 3, downed: 4.5, bot: 3.6, big: 5, hero: 4.5, snake: 4.2 },   // SPEC-118: snake — her place, a yellow dot (snakeFill) a bit larger than an item, with a green ring (snakeRing)
     snakeFill: "#fde047", snakeRing: "#15803d", ringW: 1.5, frame: 0.6, frameW: 1, frameShade: 0.25, frameShadeW: 3, border: 0.35, borderW: 1, radius: 8 },
   ARROW_D: 30,               // CSS px — кружок стрелки у края экрана (диаметр)
+  // SPEC-126: the lesson's target and control cue. ring — the pulsing ring's radius at each step (cells); item — the banana's picture over its ring; arrowH — the arrow's height over the target of each step with one (cells); cues — what each step asks
+  // to do; pulse, period (s) — the ring's beat; shape — the arrow in units of its size (the tip at 0, 0); stickAt — the finger's place in the stick
+  // zone; bounce, tip — of the finger's size / the button it points at; slide (s) — a round of the stick; full, gentle — how far the pad's knob goes
+  LESSON_LOOK: { color: "#facc15", edge: "#1f2937", ring: [0.8, 0.8, 0.8, 0.8, 0.8, 1.5], pulse: 0.1, period: 1.4, points: 40, ringW: 5, arrow: 26, phoneArrow: 22, arrowH: [1, 1, 1, 3.4, 1, 5.5],
+    shape: [[0, 0], [-0.6, -0.7], [-0.25, -0.7], [-0.25, -1.3], [0.25, -1.3], [0.25, -0.7], [0.6, -0.7]], cues: ["move", "tiptoe", "move", null, null, "kiss", null], items: [null, null, null, null, "item_banana", null],
+    cap: 34, phoneCap: 30, pad: 64, phonePad: 52, finger: 44, phoneFinger: 44, item: 34, margin: 16, ghost: 0.6, stickAt: 0.35, bounce: 0.25, tip: 0.15, slide: 1.8, full: 0.55, gentle: 0.22 },
   PHONE_KISS_BTN: 80,        // CSS px — кнопка 💋 на телефоне
   // SPEC-032 (придумал Claude): кнопка 👣 — диаметр phone (CSS px) / desk (px), gap — от 💋, glow* и pulse* — свечение
   TIPTOE_BTN: { phone: 64, desk: 56, gap: 0.1, icon: 0.62, glow: "#facc15", glowW: 0.09, pulseMin: 0.55, pulseAmp: 0.35, pulseSpeed: 4, glowOut: 0.6, emoji: 0.8 },

@@ -8,7 +8,7 @@ import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
 import { discPicture, drawSticks, hpHeart, iconButton, itemPicture, platePicture, toggleFullscreen } from "./draw.js";
 import { fitButton } from "./btnlayout.js";
-import { angerLabel, cloudHalf, chipFill, chipInk, chipText, drawBellHud, drawFreeze, noteChip, drawHeardHint, drawKitHint, heardHintOn, heartFill, hintPlate, kissButton, kitButton, kitHintOn, restText, timerText, tiptoeBtnRect, tiptoeButton } from "./hud.js";
+import { angerLabel, cloudHalf, chipFill, chipInk, chipText, drawBellHud, drawFreeze, noteChip, drawHeardHint, drawKitHint, heardHintOn, heartFill, hintPlate, kissButton, kitButton, kitHintOn, restText, timerText, swipeNoteOn, tiptoeBtnRect, tiptoeButton } from "./hud.js";
 import { drawEdgeArrows, drawMinimap } from "./minimap.js";
 import { fitText, fz, labelFit, noteText, SCALED_STABLE, scaledW, STABLE } from "./text.js";
 import { drawHouses } from "./houses.js";
@@ -93,26 +93,26 @@ export function drawHUDPhone(t) {
   drawSticks();
   // подсказка (первые секунды) и «отдыхает» — внизу, левее кнопок
   const bw = rightEdge - m, bcx = m + bw / 2;
-  if (G.stats.time < 5) {
+  if (swipeNoteOn()) {
     const hy = UH - m - cpx(16), hs = labelFit(L().touch1, bcx, hy, cpx(17), bw, "#fff", "center", hint).sz, tw2 = Math.min(bw, textW(L().touch1));
     noteText("hint", hs); ui.hudRects.push({ id: "hint", x: bcx - tw2 / 2, y: hy - hs * 0.7, w: tw2, h: hs * 1.4 });
   }
   const resting = G.littles.filter(l => l.kind === "player" && (l.state === "home" || l.state === "rest"));
   resting.forEach((l, i) => {
-    const rh = cpx(40), ry = UH - m - rh - i * (rh + gap) - (G.stats.time < 5 ? cpx(36) : 0);
+    const rh = cpx(40), ry = UH - m - rh - i * (rh + gap) - (swipeNoteOn() ? cpx(36) : 0);
     platePicture({ x: m, y: ry, w: bw, h: rh, r: cpx(14), fill: "rgba(30,41,59,.8)" }); ui.hudRects.push({ id: "rest", x: m, y: ry, w: bw, h: rh });
     noteText("main", fitText(restText(l), bcx, ry + rh / 2, cpx(17), bw - 2 * pad, "center", "#e0e7ff", 800, main));
   });
   if (kitHintOn()) {                                     // «Нажми 🩹» — над плашками «отдыхает»
-    const rh = cpx(40), ry = UH - m - rh - resting.length * (rh + gap) - (G.stats.time < 5 ? cpx(36) : 0);
+    const rh = cpx(40), ry = UH - m - rh - resting.length * (rh + gap) - (swipeNoteOn() ? cpx(36) : 0);
     drawKitHint(m, ry, bw, rh, cpx(14), sz => noteText("main", sz), cpx(17), main);
   }
   if (heardHintOn()) {                                   // SPEC-019: «Папа услышал топот!» — над ними, до двух строк
     const n = resting.length + (kitHintOn() ? 1 : 0);
-    noteText("main", drawHeardHint(m, UH - m - n * (cpx(40) + gap) - (G.stats.time < 5 ? cpx(36) : 0), bw, cpx(17), main, cpx(10)));
+    noteText("main", drawHeardHint(m, UH - m - n * (cpx(40) + gap) - (swipeNoteOn() ? cpx(36) : 0), bw, cpx(17), main, cpx(10)));
   }
   if (tutorialHintOn()) {                                // SPEC-029: подсказка тренировки — там же, внизу левее кнопок (в тренировке нет ни отдыха, ни тех подсказок)
-    ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), m, UH - m - (G.stats.time < 5 ? cpx(36) : 0), bw, cpx(17), main, cpx(10));
+    ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), m, UH - m, bw, cpx(17), main, cpx(10));
     noteText("main", ui.tutorialHintRect.size);
   }
   if (showMinimap()) { drawMinimap(t); drawEdgeArrows(); }

@@ -41,6 +41,8 @@ export function cloudHalf(size, step) {
   return w * (0.5 - artInset(name).r);
 }
 // ---------- Общие тексты HUD (компьютер и телефон) ----------
+// the first seconds' line about swiping (touch); not in the lesson: its finger shows it (SPEC-126)
+export const swipeNoteOn = () => G.stats.time < 5 && !G.tutorialGame;
 // SPEC-022: подпись злости: «Злость папы»; набранное имя — «<имя> злится» (на всех уровнях, и у боссов)
 export const angerLabel = () => (typedName("big") ? L().angerOf(typedName("big")) : L().anger);
 export const timerText = () => { if (G.tutorialGame) return L().tut.practice; const s = Math.floor(G.stats.time); return `${L().lvShort} ${G.level}  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };   // SPEC-029: в тренировке — «Тренировка»
@@ -104,7 +106,7 @@ export function drawHUD(t) {
   if (G.tutorialGame && mode === "play") { const skip = "⏭ " + L().sceneSkip; fitButton(UW / 2 + (fullscreenShown() ? 114 : 68), 8, btnWide(34, skip, "small", 34), 34, skip, LOOK.MENU_LOOK.back, tutorialSkip, "small").id = "tutorial:skip"; }
 
   drawSticks();
-  if (isTouch && G.stats.time < 5) {
+  if (isTouch && swipeNoteOn()) {
     label(G.players === 2 ? L().touch2 : L().touch1, UW / 2, UH - 26, 18, "#fff");
   }
   const resting = G.littles.filter(l => l.kind === "player" && (l.state === "home" || l.state === "rest"));
@@ -114,8 +116,8 @@ export function drawHUD(t) {
   });
   if (kitHintOn()) drawKitHint(UW / 2 - 230, UH - 58 - resting.length * 44, 460, 38, 14, () => {}, 18, 9);   // над плашками «отдыхает»
   // SPEC-019: ещё выше; в первые секунды на сенсорном экране — и над подписью «води пальцем»
-  if (heardHintOn()) drawHeardHint(UW / 2 - 300, UH - 20 - (resting.length + (kitHintOn() ? 1 : 0)) * 44 - (isTouch && G.stats.time < 5 ? 30 : 0), 600, 18, 12, 12);
-  if (tutorialHintOn()) ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), UW / 2 - 300, UH - 20 - (isTouch && G.stats.time < 5 ? 30 : 0), 600, 18, 12, 12);   // SPEC-029
+  if (heardHintOn()) drawHeardHint(UW / 2 - 300, UH - 20 - (resting.length + (kitHintOn() ? 1 : 0)) * 44 - (isTouch && swipeNoteOn() ? 30 : 0), 600, 18, 12, 12);
+  if (tutorialHintOn()) ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), UW / 2 - 300, UH - 20, 600, 18, 12, 12);   // SPEC-029
 }
 
 // ---------- SPEC-042: the school bell in the HUD ----------

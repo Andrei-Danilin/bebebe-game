@@ -89,6 +89,7 @@
  "drawNow": "function",
  "downDrawn": "getter",
  "edgeArrows": "getter",
+ "lessonMarks": "getter",
  "errorLog": "getter",
  "events": "getter",
  "fastTarget": "function",

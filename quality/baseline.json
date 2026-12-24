@@ -134,7 +134,7 @@
       },
       "src/client/ui/hud.js": {
         "drawBellHud": 14,
-        "drawHUD": 39
+        "drawHUD": 37
       },
       "src/client/ui/map.js": {
         "drawToast": 13,
@@ -142,7 +142,7 @@
         "paintMapPage": 23
       },
       "src/client/ui/minimap.js": {
-        "drawEdgeArrows": 23,
+        "drawEdgeArrows": 20,
         "paintMapBase": 21
       },
       "src/client/ui/online-slots.js": {
@@ -155,7 +155,7 @@
         "nameLayout": 21
       },
       "src/client/ui/phone.js": {
-        "drawHUDPhone": 33
+        "drawHUDPhone": 32
       },
       "src/client/ui/screens.js": {
         "drawFrame": 14,
@@ -1064,7 +1064,7 @@
         "drawHome": 32
       },
       "src/client/ui/hud.js": {
-        "drawHUD": 50,
+        "drawHUD": 47,
         "placePhoneBanner": 19
       },
       "src/client/ui/map.js": {
@@ -1072,7 +1072,7 @@
         "paintMapPage": 41
       },
       "src/client/ui/minimap.js": {
-        "drawEdgeArrows": 40,
+        "drawEdgeArrows": 32,
         "paintMapBase": 21
       },
       "src/client/ui/online-slots.js": {
@@ -1084,7 +1084,7 @@
         "nameLayout": 30
       },
       "src/client/ui/phone.js": {
-        "drawHUDPhone": 35
+        "drawHUDPhone": 33
       },
       "src/client/ui/screens.js": {
         "drawFrame": 17,
@@ -1351,7 +1351,7 @@
     "online/src": 0,
     "scripts": 0.15,
     "src": 0.43,
-    "tests": 4.03
+    "tests": 4.02
   },
   "version": 1
 }
