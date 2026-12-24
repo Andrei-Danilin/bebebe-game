@@ -266,13 +266,15 @@ function lessonKind(r) {
   if (r < T.bananaShare + o) return "boots";
   return r < T.bananaShare + 2 * o ? "cloak" : "shield";
 }
+// no item at p: the home, too near somebody or another item; SPEC-126: the lure's banana never in Dad's house; SPEC-043: not where a spray or a wave keeps Dad out
+const itemSpotTaken = p => inSafe(p) || dist(p, G.big) < 90 || G.littles.some(l => dist(l, p) < 50) || G.items.some(it => dist(it, p) < 64) || trickKeepsDadOut(p.x, p.y) || (itemRule() === "banana" && inDanger(p));
 export function spawnItem() {
   const r = rng(), kind = G.tutorialGame ? lessonKind(r) : normalKind(r);
   for (let k = 0; k < 80; k++) {
     const cx = 1 + Math.floor(rng() * (COLS - 2)), cy = 1 + Math.floor(rng() * (ROWS - 2));
     if (G.blocked[cy * COLS + cx] || (G.tutorialGame && !G.reachable[cy * COLS + cx])) continue;   // SPEC-029: не за изгородь тренировки
     const p = cellCenter(cx, cy);
-    if (inSafe(p) || dist(p, G.big) < 90 || G.littles.some(l => dist(l, p) < 50) || G.items.some(it => dist(it, p) < 64) || trickKeepsDadOut(p.x, p.y) || (itemRule() === "banana" && inDanger(p))) continue;   // SPEC-126: the lure's banana never in Dad's house; SPEC-043: not where a spray or a wave keeps Dad out
+    if (itemSpotTaken(p)) continue;
     G.items.push({ id: (G.itemSeq = G.itemSeq + 1), kind, x: p.x, y: p.y, t: 0, life: itemLife(kind) });
     return;
   }

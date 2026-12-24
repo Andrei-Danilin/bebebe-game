@@ -167,7 +167,7 @@
       },
       "src/client/ui/story.js": {
         "drawRulesPage": 22,
-        "drawScene": 25,
+        "drawScene": 22,
         "drawStory": 42
       },
       "src/core/autopilot.js": {
@@ -175,7 +175,7 @@
         "autoGoalCareful": 28
       },
       "src/core/big.js": {
-        "updateBig": 42
+        "updateBig": 41
       },
       "src/core/bots.js": {
         "updateBots": 58
@@ -226,7 +226,7 @@
         "checkContacts": 15,
         "hug": 14,
         "starSpotOk": 13,
-        "updateItems": 18
+        "updateItems": 17
       },
       "src/core/snapshot.js": {
         "encodeTrick": 20
@@ -538,7 +538,7 @@
         "drawHUDPhone": 74
       },
       "src/core/big.js": {
-        "updateBig": 77
+        "updateBig": 75
       },
       "src/core/bots.js": {
         "updateBots": 78
@@ -1096,7 +1096,7 @@
       },
       "src/client/ui/story.js": {
         "drawRulesPage": 20,
-        "drawScene": 25,
+        "drawScene": 23,
         "drawStory": 44
       },
       "src/core/autopilot.js": {
@@ -1104,7 +1104,7 @@
         "autoGoalCareful": 24
       },
       "src/core/big.js": {
-        "updateBig": 55
+        "updateBig": 53
       },
       "src/core/bots.js": {
         "updateBots": 91
@@ -1350,7 +1350,7 @@
   "duplication": {
     "online/src": 0,
     "scripts": 0.15,
-    "src": 0.43,
+    "src": 0.42,
     "tests": 4.02
   },
   "version": 1

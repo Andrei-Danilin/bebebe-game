@@ -59,7 +59,7 @@ One local game: one player, one bot, the fixed practice map, `practice: 1`. `G.t
 ## Implementation steps
 1. Core: the lesson in `practice.js`, a table of steps with small functions; the branches in the other core modules read what the step says (Dad stands / listens / pushes, the bot hugs, items) and not step numbers. AC 2–6, 10, 15.
 2. Client flow: the step list (lesson, ready), first launch, practice, resume, restart, removals. AC 1, 11–14, 16.
-3. Client look: the hint, the target, the control cue on touch, keyboard and gamepad. AC 7–9. The lesson's steps go into `tests/audit-screens.js`.
+3. Client look: the hint, the target, the control cue on touch, keyboard and gamepad. AC 7–9. The steps whose layout differs (1, 2, 6: the move, tiptoe and kiss cues) go into `tests/audit-screens.js`; every step's hint is checked by `tests/tutorial.spec.js`.
 4. Screenshots of every step (phone 667×375 and desktop, ru), looked at.
 
 ## Numbers and texts

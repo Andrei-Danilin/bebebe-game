@@ -310,7 +310,7 @@ test.describe("prefetch one step ahead", () => {
     await winPractice(page);                                             // the ready page
     const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
     expect(noWait(log), "no wait, no late or missing picture").toEqual([]);
-    expect(changes(log).filter(s => s.startsWith("scene:tutorial_")).length, "the pages were shown (A2 to C1, ready)").toBe(8 + 1);
+    expect(changes(log).filter(s => s.startsWith("scene:tutorial_") && s !== "scene:tutorial_pics:0").length, "the pages were shown (A2 to C1, ready; A1 was open before)").toBe(8 + 1);
     expect(errors).toEqual([]);
   });
 

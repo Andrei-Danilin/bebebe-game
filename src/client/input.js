@@ -176,7 +176,7 @@ function usePad(pi) { if (mode === "play") padSlots[pi].usedIn = levelToken(); }
 function steerPad(pi, x, y) { const s = padSlots[pi]; s.x = x; s.y = y; if (x || y) { ui.device = "pad"; usePad(pi); } }
 // a pad gone during play: pause if a player lost the controller he plays with (two players: the pad of player 1 or 2; one player: the last pad)
 function padLost(pi) {
-  if (!padSlots.some(s => s.connected)) ui.device = null;
+  if (ui.device === "pad" && !padSlots.some(s => s.connected)) ui.device = null;
   if (mode !== "play" || padSlots[pi].usedIn !== levelToken()) return;
   if (G.players === 1 ? !padSlots.some(s => s.connected) : pi < G.players) pauseGame();   // SPEC-068: an online level asks "Leave the room?" instead
 }

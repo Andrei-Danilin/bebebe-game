@@ -16,7 +16,7 @@ const STICK_R = 55;
 // двое — игрок 1 левый Shift, игрок 2 «/» (клавиша слева от правого Shift; на русской раскладке «.»). Не Ctrl: с ним клавиши
 // игрока 1 — сочетания браузера (Ctrl+W закрывает вкладку). Правый Shift остаётся спасалкой игрока 2.
 export const TIPTOE_KEYS = Object.freeze([["ShiftLeft", "ShiftRight"], ["ShiftLeft"], ["Slash"]]);
-// the keys of player pi (one player: WASD and the arrows; two: WASD and the arrows each); a test may give a Little One its own l.controls
+// the move keys when one player plays: WASD and the arrows (two players: KEYS_TWO of input.js)
 export const KEYS_ONE = Object.freeze({ up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] });
 export const KISS_KEY = "KeyE";   // the kiss key of player 1 (one player: Space too)
 // радиус джойстика в UI px: на телефоне — PHONE_STICK_R в CSS px (под палец), иначе STICK_R

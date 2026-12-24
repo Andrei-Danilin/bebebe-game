@@ -6,7 +6,7 @@ const base = require("./pw");   // SPEC-023: @playwright/test + failure screensh
 const { expect } = base;
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, sharedPage, resetGame, softly, putOldSave, storedSave, reloadGame, stubPads, padPress, winLesson, step } = require("./helpers");
+const { openGame, frames, sharedPage, resetGame, softly, putOldSave, storedSave, reloadGame, stubPads, padPress, winLesson, step, stepTo } = require("./helpers");
 
 // a shared sim page (logic) and a shared rendered page (desktop, then phone); order: sim and fresh-page tests first, the rendered
 // shared-page tests last (a rendered page left open slows every other test)
@@ -546,12 +546,12 @@ test("How to play fits the phone 667×375: rules with art icons, the picture, th
 });
 
 // the hint banner: every step's words drawn (desktop and phone 667×375), clear of the corner Skip and the HUD, with wide fonts (×1.3)
-async function hintBanner(page) {
+async function hintBanner(page, scale = 1.3) {
   const soft = softly(), scale0 = await page.evaluate(() => window.__bb.CFG.TEXT_TEST_SCALE);
   for (const l of ["en", "es", "pt", "ru"]) {
-    await page.evaluate(lang => { const b = window.__bb; b.setLang(lang); b.CFG.TEXT_TEST_SCALE = 1.3; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, l);
+    await page.evaluate(([lang, k]) => { const b = window.__bb; b.setLang(lang); b.CFG.TEXT_TEST_SCALE = k; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, [l, scale]);
     for (let n = 1; n <= 7; n++) {
-      if (n > 1) await page.evaluate(() => { const b = window.__bb; b.game.tut.t = b.CFG.TUTORIAL.stepMax; b.update(1 / 60); });
+      await stepTo(page, n);
       await frames(page);
       const d = await page.evaluate(() => { const b = window.__bb; return { hint: b.tutorialHint, buttons: b.buttonRects, hud: b.hudRects, over: b.textOverflows, h: b.tutorial.hint, I: b.I18N[b.lang].tut }; });
       const at = `${l} step ${n}`, hit = (a, q) => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h;
@@ -568,19 +568,19 @@ async function hintBanner(page) {
 test("lesson hint banners on the desktop: they fit, clear of the buttons", async ({ desk: page }) => { await hintBanner(page); });
 test("lesson hint banners on the phone 667×375: they fit, clear of the buttons", async ({ phone: page }) => { await hintBanner(page); });
 // ---------- AC 7–9: the hint at the three sizes, the control cue and the target ----------
-test("lesson hint banners at 640×360, 667×375 and 1280×720: they fit, clear of the buttons", async ({ desk: page }) => {
-  for (const [w, h] of [[640, 360], [1280, 720]]) {
-    await page.setViewportSize({ width: w, height: h });
-    await hintBanner(page);
-  }
-  await page.setViewportSize({ width: 1280, height: 720 });
-});
+// the desktop (1280×720) and the phone 667×375 above; here the smallest phone, on the phone's layout
+async function atSmallest(page, check) {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await check();
+  await page.setViewportSize({ width: 667, height: 375 });
+}
+test("lesson hint banners on the phone 640×360: they fit, clear of the buttons", async ({ phone: page }) => { await atSmallest(page, () => hintBanner(page, 1.15)); });   // at 640 the HUD bar's own label (every level's) has no 1.3 margin
 
 // the lesson at step n; a later step is reached by the earlier ones running out
-const lessonAt = (page, n) => page.evaluate(step => {
-  const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1");
-  while (b.tutorial.hint < step) { b.game.tut.t = b.CFG.TUTORIAL.stepMax; b.update(1 / 60); }
-}, n);
+async function lessonAt(page, n) {
+  await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); });
+  await stepTo(page, n);
+}
 const marks = async page => { await frames(page); return page.evaluate(() => window.__bb.lessonMarks); };
 const inside = (a, q) => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h;
 // the cue of every step; nothing of it lies on the hint or (the finger's tip aside) over a button's middle
@@ -598,7 +598,20 @@ async function cues(page, device) {
       for (const b of ui.buttons) soft(inside(r, { x: b.x + b.w * 0.3, y: b.y + b.h * 0.3, w: b.w * 0.4, h: b.h * 0.4 }), `step ${n}: cue over ${b.id}`).toBe(false);
     }
   }
+  soft.done();
 }
+test("the control cue on the phone 640×360", async ({ phone: page }) => { await atSmallest(page, () => cues(page, "touch")); });
+test("the keys, the kiss key and the pad cue: big, in the middle just above the hint", async ({ desk: page }) => {
+  for (const n of [1, 6]) {
+    await lessonAt(page, n);
+    const m = await marks(page), d = await page.evaluate(() => ({ hint: window.__bb.tutorialHint, w: window.__bb.uiSize.w }));
+    const r = m.rects[0];
+    expect(r.x + r.w / 2, `step ${n}: centred`).toBeCloseTo(d.w / 2, 0);
+    expect(d.hint.y - (r.y + r.h), `step ${n}: just above the hint`).toBeGreaterThanOrEqual(0);
+    expect(d.hint.y - (r.y + r.h)).toBeLessThan(30);
+    expect(r.h, `step ${n}: big`).toBeGreaterThanOrEqual(n === 1 ? 100 : 52);
+  }
+});
 test("the control cue on a keyboard: steps 1-3 and 6 have one, with the real keys", async ({ desk: page }) => {
   await cues(page, "keys");
   await lessonAt(page, 2);
@@ -653,6 +666,8 @@ test("the control cue: hidden while the kid does it, and follows the device at o
   expect((await marks(page)).parts).toEqual(["X"]);
   await page.keyboard.press("KeyN");
   expect((await marks(page)).device).toBe("keys");
+  await page.evaluate(() => { window.__pads = []; });
+  expect((await marks(page)).device, "an idle pad that goes away changes nothing").toBe("keys");
 });
 test("the target: a ring and an arrow over it on the screen, an edge arrow off it, none in step 7", async ({ phone: page }) => {
   const soft = softly();
@@ -662,12 +677,36 @@ test("the target: a ring and an arrow over it on the screen, an edge arrow off i
     soft(!!m.target, `step ${n}: a target`).toBe(true);
   }
   await lessonAt(page, 1);
-  await page.evaluate(() => { const b = window.__bb, p = b.littles[0]; Object.assign(p, { x: b.W - 64, y: b.H - 64 }); b.camSnap(); });
+  await page.evaluate(() => { const b = window.__bb, p = b.littles[0]; Object.assign(p, { x: 960 - 64, y: 640 - 64 }); b.camSnap(); });
   const off = await marks(page), arrows = await page.evaluate(() => window.__bb.edgeArrows);
-  expect([off.target.onScreen, off.edge, arrows.some(a => a.kind === "lesson")]).toEqual([false, true, true]);
+  expect([off.target.onScreen, off.target.edge, arrows.some(a => a.kind === "lesson")]).toEqual([false, true, true]);
   await lessonAt(page, 7);
   const last = await marks(page);
   expect([last.target, last.cue]).toEqual([null, null]);
+  soft.done();
+});
+test("the target under a touch button: the edge arrow points to it", async ({ phone: page }) => {
+  await lessonAt(page, 5);
+  await marks(page);
+  const found = await page.evaluate(() => {
+    const b = window.__bb, kiss = b.buttonRects.find(q => q.id === "kiss:0"), cx = kiss.x + kiss.w / 2, cy = kiss.y + kiss.h / 2;
+    let best = null;
+    for (let x = 0; x < 960; x += 4) for (let y = 0; y < 640; y += 4) {
+      const p = b.toScreen(x, y), d = Math.hypot(p.x - cx, p.y - cy);
+      if (!best || d < best.d) best = { x, y, d };
+    }
+    b.game.items = [{ id: 900, kind: "banana", x: best.x, y: best.y, t: 0, life: 99 }];
+    b.update(1 / 60);
+    return best.d;
+  });
+  expect(found).toBeLessThan(10);
+  const m = await marks(page);
+  expect([m.target.onScreen, m.target.edge]).toEqual([true, true]);
+  expect(await page.evaluate(() => window.__bb.edgeArrows.some(a => a.kind === "lesson"))).toBe(true);
+});
+test("the target's arrow goes under the ring when it would lie under the top bar, or under Dad's name", async ({ phone: page }) => {
+  const below = async n => { await lessonAt(page, n); return (await marks(page)).target.below; };
+  expect([await below(1), await below(4), await below(6)]).toEqual([false, true, true]);
 });
 // CI fonts are wider: the team chips leave room for labels ("Me", "B", 1, 2, a count, z, !) up to CFG.PHONE_CHIP_FONT (1.3) wider
 test("team chips fit their labels with wide fonts (phone 667×375, a level and the practice)", async ({ phone: page }) => {

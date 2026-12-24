@@ -319,6 +319,9 @@ async function anyEmojiLeft(page, phone) {
     ["play: chasing dad", () => { const b = window.__bb; Object.assign(b.big, { noPush: 0, state: "chase" }); }],
     ["play: a friend down", () => { const b = window.__bb; Object.assign(b.littles[1], { state: "down", downTimer: 15 }); Object.assign(b.big, { state: "look", timer: 999 }); }],
     ["play: tutorial", () => { const b = window.__bb; b.openTutorial("map", "game1"); }],
+    // SPEC-126: the lesson's steps with a button cue (tiptoe, kiss) draw their finger as a shape, never as an emoji
+    ["lesson step 2", () => { const b = window.__bb; while (b.tutorial.hint < 2) { b.game.tut.t = b.CFG.TUTORIAL.stepMax; b.update(1 / 60); } }],
+    ["lesson step 6", () => { const b = window.__bb; while (b.tutorial.hint < 6) { b.game.tut.t = b.CFG.TUTORIAL.stepMax; b.update(1 / 60); } }],
     ["pause: tutorial", () => { window.__bb.mode = "pause"; }],   // SPEC-049: the pause menu's "⏭ Skip"
     ["world banner", () => { const b = window.__bb; b.resetMenus(); b.world = "park"; b.progress.worlds.park.unlocked = 20; b.level = 20; b.startGame(1); b.giveReward(true); b.toMap(); }],
     ["bonus unlocked", () => { const b = window.__bb; b.resetMenus(); b.world = "park"; b.level = 1; b.startGame(1); b.giveReward(true); b.mode = "win"; }]

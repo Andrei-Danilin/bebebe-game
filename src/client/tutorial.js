@@ -11,21 +11,21 @@ import { playWorld, startGame } from "./level.js";
 import { setMode } from "./nav.js";
 import { saveProgress } from "./progress.js";
 import { ui } from "./state.js";
-import { clearTutorial, PRACTICE_STEPS, setLessonDue, setTutorial, tutorial, TUTORIAL_STEPS, tutorialStep } from "./tutorial-data.js";
+import { clearTutorial, PRACTICE_STEPS, setLessonDue, setTutorial, tutorial, TUTORIAL_STEPS, tutorialStep, LESSON_STEP } from "./tutorial-data.js";
 import { G } from "../core/active.js";
 
 // SPEC-126: первый запуск, после комикса: урок и «Ты готов!» (из main.js)
 // SPEC-049: this pass is tracked — each step it reaches is kept in seen.tutorialPending, so a tutorial left before its end is offered once more (askTutorialResume)
 export const openFirstTutorial = () => openTutorial("map", null, TUTORIAL_STEPS, true);
-// steps — шаги этого прохода (весь TUTORIAL_STEPS при первом запуске; PRACTICE_STEPS — «Тренировка» на «Как играть», SPEC-032); track — SPEC-049: только первый запуск
+// from — the step to start at (only tests and live-smoke pass one, through __bb); steps — шаги этого прохода (весь TUTORIAL_STEPS при первом запуске; PRACTICE_STEPS — «Тренировка» на «Как играть», SPEC-032); track — SPEC-049: только первый запуск
 export function openTutorial(back = "map", from = null, steps = TUTORIAL_STEPS, track = false) {
   if (!tutorial) setTutorial({ i: 0, back: back === "story" ? "story" : "map", keep: { world: G.world, level: G.level, players: G.players }, steps, track });
   tutorial.i = Math.max(0, tutorial.steps.indexOf(from ?? tutorial.steps[0]));
   tutorialShow();
 }
 // SPEC-032: «Тренировка» — урок, потом снова «Как играть»; «Пропустить» — как раньше
-export const openPractice = () => openTutorial("story", PRACTICE_STEPS[0], PRACTICE_STEPS);
-// SPEC-032: «Картинки» — страницы листов A1…C4 (без тренировок): «Дальше» / «Назад» / точки; последняя «Дальше», «Назад» на
+export const openPractice = () => openTutorial("story", null, PRACTICE_STEPS);
+// SPEC-032: «Картинки» — страницы листов A1…D4 (без урока): «Дальше» / «Назад» / точки; последняя «Дальше», «Назад» на
 // первой странице и Escape — снова «Как играть»
 const backToRules = () => { setMode("story"); ui.storyPage = "rules"; };
 export const openPictures = () => openScene("tutorial_pics", backToRules, { mark: false, skip: backToRules, back: true });
@@ -37,7 +37,7 @@ function notePending(step) {
 function tutorialShow() {
   const s = tutorialStep();
   if (tutorial && tutorial.track) notePending(s);
-  if (s === PRACTICE_STEPS[0]) restartTutorialGame();
+  if (s === LESSON_STEP) restartTutorialGame();
   else { setLessonDue(false); openScene("tutorial_" + s, tutorialNext, { mark: false, skip: tutorialSkip }); }
 }
 // следующий шаг (страницы досмотрены, урок выигран); после последнего — конец

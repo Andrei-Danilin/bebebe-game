@@ -75,7 +75,7 @@ import { camera, LITTLE_SCALE } from "./three/setup.js";
 import { THEMES } from "./three/themes.js";
 import { askTutorialResume } from "./resume.js";
 import { openFirstTutorial, openPictures, openPractice, openTutorial, tutorialSkip } from "./tutorial.js";
-import { firstTutorial, tutorial, TUTORIAL_STEPS, tutorialArtNames, tutorialPages, tutorialStep } from "./tutorial-data.js";
+import { firstTutorial, tutorial, TUTORIAL_STEPS, tutorialArtNames, tutorialPages, tutorialStep, LESSON_STEP } from "./tutorial-data.js";
 import { shopCards } from "./ui/character/items.js";
 import { clothesCount } from "./ui/character/progress.js";
 import { backInfo } from "./back.js";
@@ -183,9 +183,9 @@ export function installDebug() {
     RULE_ICONS, STORY, openStory, get storyInfo() { return ui.storyInfo && { ...ui.storyInfo }; },
     // SPEC-022: заставки (scene — логика: { id, page, pages } или null; sceneInfo — нарисованное в этом кадре), боссы уровней
     SCENE_IDS, openScene, sceneNext, sceneSkip, scenePages, bigMood,
-    // SPEC-029: обучение — шаги, идёт ли ({ step, page — страница листа, game — 1 / 2 в тренировке, иначе 0, back } или null), начать
-    // (back «map» / «story», с шага from), пропустить; firstTutorial(p) — откроется ли само после комикса (чистая)
-    TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s === "game1" ? 1 : 0, hint: G.tutorialGame ? G.tut.step : 0, back: tutorial.back }; },
+    // SPEC-029: обучение — шаги, идёт ли ({ step, page — страница листа, game — 1 в уроке, иначе 0, hint — шаг урока 1…7, back } или null), начать
+    // (back «map» / «story», с шага from — только тесты и live-smoke), пропустить; firstTutorial(p) — откроется ли само после комикса (чистая)
+    TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s === LESSON_STEP ? 1 : 0, hint: G.tutorialGame ? G.tut.step : 0, back: tutorial.back }; },
     openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032: «Картинки» и «Тренировка» на «Как играть»
     // SPEC-029: клетки поляны тренировок { x, y, w, h }; подпись времени в HUD; подсказка тренировки этого кадра (плашка) или null
     get tutorialMapRect() { return tutorialMapRect(); }, timerText, get tutorialHint() { return ui.tutorialHintRect && { ...ui.tutorialHintRect, rows: [...ui.tutorialHintRect.rows] }; }, winTitle, get pushWaves() { return ui.waves.map(w => ({ ...w })); }, get scene() { return ui.storyScene && { id: ui.storyScene.id, page: ui.storyScene.page, pages: scenePageCount() }; },

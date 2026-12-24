@@ -2,7 +2,7 @@
 
 import { BONUS_WORLDS, CFG, WORLDS } from "../../core/config.js";
 import { L, lang } from "../../i18n.js";
-import { RULE_ICONS, STORY, TUTORIAL_SCENES } from "../../story.js";
+import { RULE_ICONS, STORY } from "../../story.js";
 import { art, artFile, artImgs, RULE_ART, STORY_ART } from "../art.js";
 import { tape } from "./paper.js";
 import { chapterOpen, sceneBack, sceneNext, scenePages, sceneSkip, setStoryPage, storyBack, storyCh, storyStep, watchChapter } from "../scenes.js";
@@ -274,8 +274,7 @@ export function drawScene() {
   // нижний ряд: «Пропустить» слева (на последней странице длинной заставки её нет), точки страниц, справа «Дальше» / «Играть» / «Готово»
   const by = Y1 - B, bw = PHONE ? Math.min((X1 - X0) * 0.36, Math.max(B * 2.8, cpx(150))) : S.btnW;
   const viewer = ui.storyScene.back;                           // SPEC-032: листалка «Картинки» — «◀ Назад» вместо «Пропустить»
-  const goOn = !!ui.storyScene.skip && !viewer && ui.storyScene.id !== TUTORIAL_SCENES.at(-1);   // SPEC-029: лист обучения — и на последней «Дальше» (дальше тренировка)
-  const nextText = last && !goOn ? (before ? "▶ " + L().play : L().ok) : L().sceneNext + " ▶";
+  const nextText = last ? (before ? "▶ " + L().play : L().ok) : L().sceneNext + " ▶";
   sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, !viewer && last && n > 1 && !ui.storyScene.skip);
   if (n > 1) pageDots({ n, cur: ui.storyScene.page, cx: (X0 + X1) / 2, cy: by + B / 2, colourOf: i => (i === ui.storyScene.page ? M.title : M.panel) });
   const area = { x: X0, y: Y0, w: X1 - X0, h: by - g - Y0 };

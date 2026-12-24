@@ -17,10 +17,11 @@ export let lessonDue = false;
 // tutorial — идёт обучение { i — шаг из steps, back — куда в конце («map» — карта уровней, «story» — «Как играть»),
 // keep — мир, уровень и число игроков меню (урок играет свою карту одним игроком; в конце всё как было) } или null.
 // Урок без награды: rewardDue = false (ни монеток, ни звёзд, ни уровней); победа — дальше по обучению, а не экран победы.
-// "game1" is the lesson: the id a save keeps as the stop (seen.tutorialPending, TUTORIAL_STOPS of story.js)
-export const TUTORIAL_STEPS = Object.freeze(["game1", "ready"]);
+// the lesson's step: the id a save keeps as the stop (seen.tutorialPending, TUTORIAL_STOPS of story.js)
+export const LESSON_STEP = "game1";
+export const TUTORIAL_STEPS = Object.freeze([LESSON_STEP, "ready"]);
 // SPEC-032: «Тренировка» на «Как играть» — только урок
-export const PRACTICE_STEPS = Object.freeze(["game1"]);
+export const PRACTICE_STEPS = Object.freeze([LESSON_STEP]);
 export const tutorialStep = () => (tutorial ? tutorial.steps[tutorial.i] : null);
 // само открывается только при настоящем первом запуске: комикс ещё не видели, обучение тоже, и ни одного выигранного уровня
 // (старое сохранение, где уже играют, — нет; его предлагает «Как играть»)
