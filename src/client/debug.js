@@ -7,7 +7,8 @@ import { BONUS_WORLDS, BOSSES, CELL, CFG, COLS, GLOVES, KISSES, levelsPerWorld, 
 import { bigBoost, bigSpeeds, difficulty } from "../core/difficulty.js";
 import { ledger, progress, setProgress } from "../core/economy.js";
 import { readInputs, simRun } from "../core/game.js";
-import { bigMark, isRunning } from "../core/hearing.js";
+import { bigMark } from "../core/hearing.js";
+import { isRunning } from "../core/world.js";
 import { generateLevel } from "../core/level/build.js";
 import { levelType } from "../core/level/generate.js";
 import { clearLevelCache } from "../core/level/load.js";

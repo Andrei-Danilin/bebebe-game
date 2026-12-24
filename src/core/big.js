@@ -76,13 +76,18 @@ function blushStep(dt) {
   G.big.dir = Math.atan2(th.y - G.big.y, th.x - G.big.x); G.big.path = [];
   return true;
 }
+// standing: turns to the feet he heard (на топот), then looks there without spinning. → false: nothing was heard, the caller turns him
+function turnToNoise(dt) {
+  if (G.big.hearTurnT > 0) { G.big.hearTurnT -= dt; G.big.dir = turnToward(G.big.dir, G.big.hearFace, G.big.hearRate * dt); return true; }
+  if (G.big.hearLook <= 0) return false;
+  G.big.hearLook = Math.max(0, G.big.hearLook - dt);
+  return true;
+}
 // SPEC-126: Dad stands: he notices nothing he sees, turns round to feet he hears and back to his place; bait — the friend he pushes when close
 function lessonStand({ face, bait }, dt) {
   G.big.state = "look";
   if (hearNoise(dt)) G.tut.heard++;
-  if (G.big.hearTurnT > 0) { G.big.hearTurnT -= dt; G.big.dir = turnToward(G.big.dir, G.big.hearFace, G.big.hearRate * dt); }
-  else if (G.big.hearLook > 0) G.big.hearLook = Math.max(0, G.big.hearLook - dt);
-  else if (face !== null) G.big.dir = turnToward(G.big.dir, face, CFG.TUTORIAL.turnRate * dt);
+  if (!turnToNoise(dt) && face !== null) G.big.dir = turnToward(G.big.dir, face, CFG.TUTORIAL.turnRate * dt);
   if (bait?.state === "ok" && dist(G.big, bait) < G.big.r + bait.r + CFG.TUTORIAL.baitPushPad) pushHit(bait);
 }
 export function updateBig(dt) {
@@ -140,9 +145,7 @@ export function updateBig(dt) {
     return;
   }
   if (G.big.state === "look") {
-    if (G.big.hearTurnT > 0) { G.big.hearTurnT -= dt; G.big.dir = turnToward(G.big.dir, G.big.hearFace, G.big.hearRate * dt); }   // на топот
-    else if (G.big.hearLook > 0) G.big.hearLook = Math.max(0, G.big.hearLook - dt);   // смотрит туда, не крутится
-    else G.big.dir += G.big.lookSign * 1.7 * dt;
+    if (!turnToNoise(dt)) G.big.dir += G.big.lookSign * 1.7 * dt;
     G.big.timer -= dt;
     if (G.big.timer <= 0) { G.big.state = "patrol"; G.big.goal = newGoal(); G.big.path = []; G.big.repath = 0; G.big.patrolT = 10; }
     return;

@@ -2,7 +2,7 @@
 // steps, no way to lose it, nothing paid. Plain Node: npm run test:core.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CELL, CFG, autopilot, createGame, inSafe, step, withGame } from "../../src/core/index.js";
+import { CELL, CFG, autopilot, createGame, inDanger, inSafe, step, withGame } from "../../src/core/index.js";
 import { logEvent } from "../../src/core/events.js";
 
 const DT = CFG.STEP, T = CFG.TUTORIAL;
@@ -110,6 +110,79 @@ test("step 2 ends behind Dad and near; its target is the spot behind him", () =>
   assert.ok(near(g.tut.target, behind(g, g.big.r + 11 + CELL / 2), 1));
   assert.ok(run(g, 8, () => g.tut.step === 3, toward(gm => gm.tut.target, true)));
   assert.equal(g.tut.done[1], true);
+});
+
+// at step 2, `gap` px behind Dad (his own frame)
+function atHisBack() {
+  const g = sneaking(), [p] = g.littles;
+  Object.assign(p, behind(g, g.big.r + p.r + CELL / 2));
+  return g;
+}
+test("step 2 is done only by tiptoeing behind him: standing there or running there is not enough", () => {
+  const still = atHisBack();
+  run(still, 1);
+  assert.deepEqual([still.tut.step, still.tut.done[1]], [2, false], "standing");
+  const running = atHisBack();
+  run(running, 0.1, undefined, gm => press(gm, 0, 1));
+  assert.deepEqual([running.tut.step, running.tut.done[1]], [2, false], "running");
+  const tip = atHisBack();
+  run(tip, 0.1, undefined, gm => press(gm, 0, 1, true));
+  assert.deepEqual([tip.tut.step, tip.tut.done[1]], [3, true], "tiptoe");
+});
+
+test("step 2: after hearMax turns, standing behind him and near is enough", () => {
+  const g = atHisBack();
+  g.tut.heard = T.hearMax;
+  run(g, 0.1);
+  assert.deepEqual([g.tut.step, g.tut.done[1]], [3, true]);
+});
+
+test("step 2 that times out next to him is not done, and neither is step 3", () => {
+  const g = atHisBack();
+  g.tut.t = T.stepMax;
+  run(g, 1);
+  assert.deepEqual([g.tut.step, g.tut.done.slice(1, 3)], [3, [false, false]]);
+});
+
+test("step 4 that times out stands the fallen friend up", () => {
+  const g = skipTo(newLesson(), 4), [, bot] = g.littles;
+  assert.ok(run(g, 20, () => bot.state === "down"));
+  g.tut.t = T.stepMax;
+  step(g, DT);
+  assert.deepEqual([g.tut.step, bot.state, g.tut.done[3]], [5, "ok", false]);
+});
+
+test("step 5: a slip while he searches where he last saw the player is done too; on a look it is not", () => {
+  for (const [state, expected] of [["search", [6, true]], ["look", [5, false]]]) {
+    const g = chased(newLesson(), 0);
+    Object.assign(g.big, { state, timer: 9 });
+    place(g.littles[0], g.spawns.small[0].x, g.spawns.small[0].y);   // out of his sight
+    g.big.dir = Math.PI / 2;
+    g.big.lastSeen = { x: g.littles[0].x, y: g.littles[0].y };
+    slipNow(g);
+    assert.deepEqual([g.tut.step, g.tut.done[4]], expected, state);
+  }
+});
+
+test("step 5: no banana lies in Dad's house", () => {
+  const g = skipTo(newLesson(), 5);
+  let inside = 0, spawned = 0;
+  for (let i = 0; i < 400; i++) {
+    g.items = []; g.itemCd = 0;
+    step(g, DT);
+    for (const it of g.items) { spawned++; if (withGame(g, () => inDanger(it))) inside++; }
+  }
+  assert.ok(spawned > 300, `${spawned}`);
+  assert.equal(inside, 0);
+});
+
+test("step 6 takes Dad out of his house", () => {
+  const g = skipTo(newLesson(), 5), z = g.dangerZone;
+  Object.assign(g.big, { x: z.x + z.w / 2, y: z.y + z.h / 2, path: [], goal: null });
+  g.tut.t = T.stepMax;
+  step(g, DT);
+  const [x, y] = CFG.TUTORIAL_LOOK.dadStart;
+  assert.ok(near(g.big, { x: x * CELL, y: y * CELL }, 2), `${g.big.x} ${g.big.y}`);
 });
 
 test("step 3, hug: the first hug ends it; a hug made earlier ends steps 2 and 3 together", () => {

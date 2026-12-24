@@ -272,7 +272,7 @@ export function spawnItem() {
     const cx = 1 + Math.floor(rng() * (COLS - 2)), cy = 1 + Math.floor(rng() * (ROWS - 2));
     if (G.blocked[cy * COLS + cx] || (G.tutorialGame && !G.reachable[cy * COLS + cx])) continue;   // SPEC-029: не за изгородь тренировки
     const p = cellCenter(cx, cy);
-    if (inSafe(p) || dist(p, G.big) < 90 || G.littles.some(l => dist(l, p) < 50) || G.items.some(it => dist(it, p) < 64) || trickKeepsDadOut(p.x, p.y)) continue;   // SPEC-043: not where a spray or a wave keeps Dad out
+    if (inSafe(p) || dist(p, G.big) < 90 || G.littles.some(l => dist(l, p) < 50) || G.items.some(it => dist(it, p) < 64) || trickKeepsDadOut(p.x, p.y) || (itemRule() === "banana" && inDanger(p))) continue;   // SPEC-126: the lure's banana never in Dad's house; SPEC-043: not where a spray or a wave keeps Dad out
     G.items.push({ id: (G.itemSeq = G.itemSeq + 1), kind, x: p.x, y: p.y, t: 0, life: itemLife(kind) });
     return;
   }
@@ -333,7 +333,7 @@ function spawnByTime(dt) {
 export function updateItems(dt) {
   const rule = itemRule();
   // SPEC-022: пока подобревший папа идёт домой, новых вещей нет
-  if (!G.big.kind && (rule === "level" || rule === "mixed")) spawnByTime(dt);
+  if (!G.big.kind && rule === "any") spawnByTime(dt);
   for (const l of G.littles) for (const k of ["boots", "cloak", "shield"]) l.fx[k] = Math.max(0, l.fx[k] - dt);
   for (const it of G.items) {
     it.t += dt;

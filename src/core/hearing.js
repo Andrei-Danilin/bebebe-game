@@ -2,14 +2,12 @@
 import { CELL, CFG } from "./config.js";
 import { angDiff, dist, normAng, rand, rng } from "./util.js";
 import { emit, logEvent } from "./events.js";
-import { inSafe, los, seeSolidAt } from "./world.js";
+import { inSafe, isRunning, los, seeSolidAt } from "./world.js";
 import { trickHearMul, trickMark } from "./tricks/query.js";
 import { dadHears, hearChance } from "./practice.js";
 import { G } from "./active.js";
 
 // ---------- SPEC-019: Большой слышит топот ----------
-// Бежит (не на цыпочках): на ногах, идёт, доля скорости ≥ TIPTOE_MAX (на цыпочках — не больше TIPTOE_MULT)
-export const isRunning = l => !!l && l.state === "ok" && l.moving && l.speedFrac >= CFG.TIPTOE_MAX;
 // Не слышит: в шоке (и при последней обнимашке), красный, лежит после банана, стоит после толчка, уровень выигран
 export const bigDeaf = () => G.phase === "won" || G.pendingWin > 0 || G.big.stun > 0 || G.big.blush > 0 || G.big.slip > 0 || G.big.pushCd > 0;
 export const stopHearing = () => { G.big.noise = 0; G.big.hearTurnT = 0; G.big.hearLook = 0; };

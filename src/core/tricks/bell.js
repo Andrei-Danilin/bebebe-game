@@ -6,7 +6,7 @@
 // autopilot freeze in his sight or near him (fx.freeze: 1 warning → tiptoe, 2 ring → stand). Core module.
 import { CFG, TAU } from "../config.js";
 import { emit, logEvent } from "../events.js";
-import { isRunning } from "../hearing.js";
+import { isRunning } from "../world.js";
 import { canSee } from "../vision.js";
 import { G } from "../active.js";
 import { NO_HOOKS } from "./kit.js";

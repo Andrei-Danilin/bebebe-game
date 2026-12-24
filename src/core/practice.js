@@ -1,8 +1,9 @@
-// SPEC-029 / SPEC-126: the practice game is the playable lesson — its map, its seven steps and what each step lets the game do. Core module.
+// SPEC-029 / SPEC-126: the practice game is the playable lesson — its seven steps and what each step lets the game do (its map: practice-map.js). Core module.
 import { CELL, CFG } from "./config.js";
 import { angDiff, dist } from "./util.js";
 import { G } from "./active.js";
 import { emit, eventsSince } from "./events.js";
+import { inDanger, isRunning } from "./world.js";
 
 // SPEC-012: a game's stock { shared, kisses, kits, gloves: { mittens, mega } } (local play: one pool for p1/p2)
 /** @import { Stock } from "./game.js" */
@@ -13,7 +14,7 @@ const lessonStock = () => stockOf({ kisses: CFG.TUTORIAL.kisses, kits: CFG.TUTOR
 
 // ---------- SPEC-126: the lesson's steps ----------
 // G.tut: step 1…7 (0 — a normal level), t — seconds in the step, from — the events logged before it, face — where Dad looks while he stands,
-// heard — how often he turned round, fell — the friend went down, target — { x, y } px or null, done — the steps whose action worked
+// heard — how often he turned round, fell — the friend went down, target — { x, y } px or null (null: no target), done — the steps whose action worked
 const LAST = 7;
 const player = () => G.littles[0], friend = () => G.littles[1];
 const all = () => true, none = () => false;
@@ -25,31 +26,39 @@ const behindDad = (dir, gap) => { const d = G.big.r + player().r + gap; return {
 const faceAway = () => { G.tut.face = angleFrom(player(), G.big); };
 const hugged = () => G.stats.playerHugs > 0;
 const kissedDad = () => eventsSince(G.tut.from).some(e => e.type === "kiss" && e.result === "hit" && e.who === 0);   // the player's own kiss
-// step 5: a lured Dad's slip — he was going after the player (not on patrol, not after the bot); he keeps that state while he slides
-const lured = () => G.big.slip > 0 && G.big.state === "chase" && dist(G.big.lastSeen, player()) < dist(G.big.lastSeen, friend());
+// step 5: a lured Dad's slip — he was going after the player, or searching where he last saw him (not on patrol or a look, not after the bot);
+// he keeps that state while he slides
+const lured = () => G.big.slip > 0 && (G.big.state === "chase" || G.big.state === "search") && dist(G.big.lastSeen, player()) < dist(G.big.lastSeen, friend());
+// step 2: behind Dad and near, walking on tiptoe — or in any way once he has turned round hearMax times (he hears no more) — or a hug
 const snuck = () => {
   const p = player(), near = G.big.r + p.r + CFG.TUTORIAL.nearCells * CELL;
-  return hugged() || (p.state === "ok" && dist(p, G.big) < near && angDiff(G.big.dir, angleFrom(G.big, p)) > CFG.BEHIND_ANGLE);
+  const behind = p.state === "ok" && dist(p, G.big) < near && angDiff(G.big.dir, angleFrom(G.big, p)) > CFG.BEHIND_ANGLE;
+  return hugged() || (behind && (G.tut.heard >= CFG.TUTORIAL.hearMax || (p.moving && !isRunning(p))));
 };
-// step 4: until the friend has fallen Dad turns to him, the friend runs at Dad
-const baiting = l => !G.tut.fell && l === friend();
+// step 4: until the friend has fallen Dad turns to him, the friend runs at Dad (the push: big.js lessonStand)
 const baitPose = () => (G.tut.fell ? { face: null, bait: null } : { face: angleFrom(G.big, friend()), bait: friend() });
 const nearestBanana = () => {
   let best = null;
   for (const it of G.items) if (it.kind === "banana" && (!best || dist(it, player()) < dist(best, player()))) best = it;
   return best && spot(best);
 };
+// step 6: Dad stands on the meadow, not in his house
+function enterKiss() {
+  G.items = [];
+  if (inDanger(G.big)) Object.assign(G.big, cellPoint(CFG.TUTORIAL_LOOK.dadStart), { path: [], goal: null });
+}
 function startSolo() {
   G.big.hp = CFG.TUTORIAL.soloHearts;
   G.tutorialInv = lessonStock();
   G.itemCd = CFG.TUTORIAL.itemEvery;
 }
 // What a step lets the game do. pose — Dad stands ({ face, bait }); without it he walks. hears / pushes — whom. alert — he never mishears.
-// botHugs, items ("level" — a normal level's, "none", "banana" — one always lies, "mixed"), enter, refill (kisses never run out), target, done
+// botHugs, items ("any" — by time, as on a level; "none"; "banana" — one always lies), enter, late (the step ran out), refill (kisses never run out),
+// target, done
 /** @typedef {{ pose?: () => { face: number | null, bait: any }, hears: (l: any) => boolean, pushes: (l: any) => boolean, alert?: boolean, botHugs: boolean,
- *   items: "level" | "none" | "banana" | "mixed", enter?: () => void, refill?: boolean, target?: () => { x: number, y: number } | null, done?: () => boolean }} Step */
+ *   items: "any" | "none" | "banana", enter?: () => void, late?: () => void, refill?: boolean, target?: () => { x: number, y: number } | null, done?: () => boolean }} Step */
 /** @type {Readonly<Step>} */
-const PLAIN = Object.freeze({ hears: all, pushes: all, botHugs: true, items: "level" });
+const PLAIN = Object.freeze({ hears: all, pushes: all, botHugs: true, items: "any" });
 /** @type {Readonly<Step>} */
 const STILL = Object.freeze({ pose: () => ({ face: G.tut.face, bait: null }), hears: none, pushes: none, botHugs: false, items: "none" });
 /** @type {Omit<Step, "items">} */
@@ -60,11 +69,11 @@ const STEPS = Object.freeze([
   { ...STILL, enter: faceAway, target: () => cellPoint(CFG.TUTORIAL_LOOK.runTo), done: () => hugged() || dist(player(), cellPoint(CFG.TUTORIAL_LOOK.runTo)) <= CFG.TUTORIAL.markR * CELL },
   { ...STILL, enter: faceAway, hears: l => l === player() && G.tut.heard < CFG.TUTORIAL.hearMax, alert: true, target: () => behindDad(G.tut.face, CELL / 2), done: snuck },
   { ...STILL, target: () => behindDad(G.big.dir, 2), done: hugged },
-  { ...STILL, pose: baitPose, pushes: baiting, target: () => spot(friend()), done: () => G.tut.fell && friend().state === "ok" },
+  { ...STILL, pose: baitPose, target: () => spot(friend()), done: () => G.tut.fell && friend().state === "ok", late: () => { if (friend().state === "down") standKid(friend()); } },
   { ...WALK, items: "banana", target: nearestBanana, done: lured },
-  { ...STILL, enter: () => { G.items = []; }, pose: () => ({ face: angleFrom(G.big, player()), bait: null }), refill: true,
+  { ...STILL, enter: enterKiss, pose: () => ({ face: angleFrom(G.big, player()), bait: null }), refill: true,
     target: () => spot(G.big), done: kissedDad },
-  { ...WALK, botHugs: true, items: "mixed", enter: startSolo, done: () => G.big.hp <= 0 }
+  { ...WALK, botHugs: true, items: "any", enter: startSolo, done: () => G.big.hp <= 0 }
 ]);
 const now = () => STEPS[G.tut.step];
 // what the other core modules ask about the running step (a normal level: the plain answers)
@@ -91,23 +100,25 @@ export function tutorialSetup() {
   G.big.dir = G.tut.face;
   G.tut.target = now().target();
 }
+// a kid of the lesson is up again, in the home of the Little Ones
+function standKid(l) {
+  const sp = G.spawns.small[l.id];
+  Object.assign(l, { state: "ok", x: sp.x, y: sp.y, kx: 0, ky: 0, rescue: 0, helped: false, path: [], moving: false, invuln: CFG.INVULN_AFTER_RESCUE });
+  emit("pop", { key: "back", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
+}
 // лежат оба — через bothDownStand сек встают в домике маленьких (проиграть нельзя)
 function standUp(dt) {
   if (!G.littles.every(l => l.state === "down")) { G.tut.bothDown = 0; return; }
   G.tut.bothDown += dt;
   if (G.tut.bothDown < CFG.TUTORIAL.bothDownStand) return;
   G.tut.bothDown = 0;
-  for (const l of G.littles) {
-    const sp = G.spawns.small[l.id];
-    Object.assign(l, { state: "ok", x: sp.x, y: sp.y, kx: 0, ky: 0, rescue: 0, helped: false, path: [], moving: false, invuln: CFG.INVULN_AFTER_RESCUE });
-    emit("pop", { key: "back", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
-  }
+  for (const l of G.littles) standKid(l);
 }
 // the step is over when its action worked (the last one: the win is on) — or, before the last, after stepMax: nobody gets stuck. Steps whose
 // action is done already end in the same step of the game, so the client hears of them once
 function advance() {
   const t = G.tut;
-  if (t.step < LAST && t.t >= CFG.TUTORIAL.stepMax && !now().done()) { enterStep(t.step + 1); return; }
+  if (t.step < LAST && t.t >= CFG.TUTORIAL.stepMax && !now().done()) { now().late?.(); enterStep(t.step + 1); return; }
   while (!t.done[t.step - 1] && now().done()) {
     t.done[t.step - 1] = true;
     if (t.step < LAST) enterStep(t.step + 1);

@@ -83,7 +83,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/core/secrets.js` | the twelve joke secrets: `initSecrets`, `updateSecrets`; emits the economy event `secret`; no rule reads it | — |
 | `src/core/util.js` | `dist`, `clamp`, angles, `shuffle`, `slotName`, `mulberry32`, `frameSteps`, `newFrameLock`, the game's rng (`rng`, `seedRandom`, `newRng`, `noGameRng`) and the visual `vrand` | `rngOff`, `strictRng` |
 | `src/core/wardrobe.js` | clothes and looks data (`HAIRS`, `HATS`, `JACKETS`, `PANTS`, `BIG_SKINS`, `Nm`), accessories `EXTRAS` / `DAD_EXTRAS`, `rewardItems`, `isFree`, `indexOfId` | — |
-| `src/core/world.js` | map rules of the running level: zones (`inSafe`, `inDanger`), `buildGrids`, what blocks what (`moveSolidAt`, `seeSolidAt`, `los`); the map itself is in the game (`G.obstacles`, …) | — |
+| `src/core/world.js` | map rules of the running level: zones (`inSafe`, `inDanger`), `isRunning`, `buildGrids`, what blocks what (`moveSolidAt`, `seeSolidAt`, `los`); the map itself is in the game (`G.obstacles`, …) | — |
 | `src/i18n.js` | every text in en / es / pt / ru (`I18N`), plurals, `LANGS`, `detectLang`, the current language and `L()`, the privacy text (`privacyDoc`) | `lang` |
 | `src/story.js` | the story chapters and scenes in four languages, `RULE_ICONS`, `SCENE_IDS`, `TUTORIAL_SCENES`, `SEEN_IDS` | — |
 | `src/client/art-names.js` | `ART_NAMES`, written by `npm run assets` | — |
