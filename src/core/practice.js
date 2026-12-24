@@ -14,7 +14,8 @@ const lessonStock = () => stockOf({ kisses: CFG.TUTORIAL.kisses, kits: CFG.TUTOR
 
 // ---------- SPEC-126: the lesson's steps ----------
 // G.tut: step 1…7 (0 — a normal level), t — seconds in the step, from — the events logged before it, face — where Dad looks while he stands,
-// heard — how often he turned round, fell — the friend went down, target — { x, y } px or null (null: no target), done — the steps whose action worked
+// heard — how often he turned round, fell — the friend went down,
+// quiet — the player's last walk was on tiptoe, lure — Dad's last chase was after the player, target — { x, y } px or null (null: no target), done — the steps whose action worked
 const LAST = 7;
 const player = () => G.littles[0], friend = () => G.littles[1];
 const all = () => true, none = () => false;
@@ -26,14 +27,20 @@ const behindDad = (dir, gap) => { const d = G.big.r + player().r + gap; return {
 const faceAway = () => { G.tut.face = angleFrom(player(), G.big); };
 const hugged = () => G.stats.playerHugs > 0;
 const kissedDad = () => eventsSince(G.tut.from).some(e => e.type === "kiss" && e.result === "hit" && e.who === 0);   // the player's own kiss
-// step 5: a lured Dad's slip — he was going after the player, or searching where he last saw him (not on patrol or a look, not after the bot);
+// step 5: a lured Dad's slip — he was going after the player, or searching after such a chase (not on patrol or a look, not after the bot);
 // he keeps that state while he slides
-const lured = () => G.big.slip > 0 && (G.big.state === "chase" || G.big.state === "search") && dist(G.big.lastSeen, player()) < dist(G.big.lastSeen, friend());
-// step 2: behind Dad and near, walking on tiptoe — or in any way once he has turned round hearMax times (he hears no more) — or a hug
+const hunting = () => G.big.state === "chase" || G.big.state === "search";
+const lured = () => G.big.slip > 0 && hunting() && G.tut.lure;
+// whom Dad is after: told while he chases (in a search the kid may have run home already)
+function watchChase() {
+  if (!hunting()) G.tut.lure = false;
+  else if (G.big.state === "chase" && G.big.slip <= 0) G.tut.lure = dist(G.big.lastSeen, player()) < dist(G.big.lastSeen, friend());
+}
+// step 2: behind Dad and near, having walked there on tiptoe (he may stand now) — or in any way once he has turned round hearMax times (he hears no more) — or a hug
 const snuck = () => {
   const p = player(), near = G.big.r + p.r + CFG.TUTORIAL.nearCells * CELL;
   const behind = p.state === "ok" && dist(p, G.big) < near && angDiff(G.big.dir, angleFrom(G.big, p)) > CFG.BEHIND_ANGLE;
-  return hugged() || (behind && (G.tut.heard >= CFG.TUTORIAL.hearMax || (p.moving && !isRunning(p))));
+  return hugged() || (behind && (G.tut.heard >= CFG.TUTORIAL.hearMax || G.tut.quiet));
 };
 // step 4: until the friend has fallen Dad turns to him, the friend runs at Dad (the push: big.js lessonStand)
 const baitPose = () => (G.tut.fell ? { face: null, bait: null } : { face: angleFrom(G.big, friend()), bait: friend() });
@@ -87,12 +94,12 @@ export const itemRule = () => now().items;
 export const heartFloor = () => (G.tut.step > 0 && G.tut.step < LAST ? CFG.TUTORIAL.soloHearts : 0);   // Dad cannot be won early
 
 function enterStep(step) {
-  Object.assign(G.tut, { step, t: 0, from: G.eventSeq, fell: false });
+  Object.assign(G.tut, { step, t: 0, from: G.eventSeq, fell: false, quiet: false, lure: false });
   now().enter?.();
 }
 // built (resetWorld): the lesson's own stock, no kit / heard hints, Dad on the meadow with his back to the player
 export function tutorialSetup() {
-  G.tut = { step: 0, t: 0, from: 0, face: 0, heard: 0, fell: false, target: null, done: new Array(LAST).fill(false), bothDown: 0 };
+  G.tut = { step: 0, t: 0, from: 0, face: 0, heard: 0, fell: false, quiet: false, lure: false, target: null, done: new Array(LAST).fill(false), bothDown: 0 };
   G.tutorialInv = lessonStock();
   G.kitHintDone = true; G.heardHintDone = true;
   Object.assign(G.big, cellPoint(CFG.TUTORIAL_LOOK.dadStart));
@@ -129,6 +136,8 @@ export function updateTutorial(dt) {
   standUp(dt);
   G.tut.t += dt;
   if (friend().state === "down") G.tut.fell = true;
+  if (player().moving) G.tut.quiet = !isRunning(player());
+  watchChase();
   advance();
   if (now().refill) G.tutorialInv.kisses = CFG.TUTORIAL.kisses;
   G.tut.target = now().target?.() ?? null;

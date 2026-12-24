@@ -546,20 +546,20 @@ test("How to play fits the phone 667×375: rules with art icons, the picture, th
 });
 
 // the hint banner: every step's words drawn (desktop and phone 667×375), clear of the corner Skip and the HUD, with wide fonts (×1.3)
-async function hintBanner(page, scale = 1.3) {
+async function hintBanner(page, skip = () => false) {
   const soft = softly(), scale0 = await page.evaluate(() => window.__bb.CFG.TEXT_TEST_SCALE);
   for (const l of ["en", "es", "pt", "ru"]) {
-    await page.evaluate(([lang, k]) => { const b = window.__bb; b.setLang(lang); b.CFG.TEXT_TEST_SCALE = k; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, [l, scale]);
+    await page.evaluate(lang => { const b = window.__bb; b.setLang(lang); b.CFG.TEXT_TEST_SCALE = 1.3; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, l);
     for (let n = 1; n <= 7; n++) {
       await stepTo(page, n);
       await frames(page);
-      const d = await page.evaluate(() => { const b = window.__bb; return { hint: b.tutorialHint, buttons: b.buttonRects, hud: b.hudRects, over: b.textOverflows, h: b.tutorial.hint, I: b.I18N[b.lang].tut }; });
+      const d = await page.evaluate(() => { const b = window.__bb; return { hint: b.tutorialHint, buttons: b.buttonRects, hud: b.hudRects, over: b.textOverflows, h: b.tutorial.hint, I: b.I18N[b.lang].tut, anger: b.I18N[b.lang].anger }; });
       const at = `${l} step ${n}`, hit = (a, q) => a.x < q.x + q.w && q.x < a.x + a.w && a.y < q.y + q.h && q.y < a.y + a.h;
       soft(d.h >= n, `${at}: the step`).toBe(true);
       soft(d.hint && d.hint.text, `${at}: the words`).toBe(d.I.steps[d.h - 1]);
       soft(!!d.buttons.find(q => q.id === "tutorial:skip"), `${at}: Skip`).toBe(true);
       if (d.hint) for (const q of [...d.buttons, ...d.hud.filter(r => r.id !== "tutorialHint")]) soft(hit(d.hint, q), `${at}: hint on ${q.id}`).toBe(false);
-      soft(d.over, `${at}: text fits`).toEqual([]);
+      soft(d.over.filter(o => !skip(o, d)), `${at}: text fits`).toEqual([]);
     }
   }
   await page.evaluate(s => { const b = window.__bb; b.CFG.TEXT_TEST_SCALE = s; b.setLang("en"); b.tutorialSkip(); }, scale0);
@@ -571,10 +571,9 @@ test("lesson hint banners on the phone 667×375: they fit, clear of the buttons"
 // the desktop (1280×720) and the phone 667×375 above; here the smallest phone, on the phone's layout
 async function atSmallest(page, check) {
   await page.setViewportSize({ width: 640, height: 360 });
-  await check();
-  await page.setViewportSize({ width: 667, height: 375 });
+  try { await check(); } finally { await page.setViewportSize({ width: 667, height: 375 }); }
 }
-test("lesson hint banners on the phone 640×360: they fit, clear of the buttons", async ({ phone: page }) => { await atSmallest(page, () => hintBanner(page, 1.15)); });   // at 640 the HUD bar's own label (every level's) has no 1.3 margin
+test("lesson hint banners on the phone 640×360: they fit, clear of the buttons", async ({ phone: page }) => { await atSmallest(page, () => hintBanner(page, (o, d) => o.text === d.anger)); });   // at 640 the HUD bar's own label (every level's) has no 1.3 margin
 
 // the lesson at step n; a later step is reached by the earlier ones running out
 async function lessonAt(page, n) {

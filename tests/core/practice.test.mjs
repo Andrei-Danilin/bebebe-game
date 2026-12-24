@@ -130,6 +130,22 @@ test("step 2 is done only by tiptoeing behind him: standing there or running the
   assert.deepEqual([tip.tut.step, tip.tut.done[1]], [3, true], "tiptoe");
 });
 
+test("step 2: he ran up, was heard, tiptoed to the ring and stopped: done when Dad turns back; having run there is not", () => {
+  for (const tiptoe of [true, false]) {
+    const g = sneaking(), [p] = g.littles;
+    assert.ok(runBehind(g, 8), "he turns round");
+    run(g, CFG.HEAR_TURN_TIME);
+    assert.ok(Math.cos(g.big.dir - g.tut.face) < 0, "he still looks at the feet");
+    place(p, g.big.x - 4 * CELL, g.big.y);
+    const ring = () => behind({ ...g, big: { ...g.big, dir: g.tut.face } }, g.big.r + p.r + CELL / 2);
+    run(g, 6, () => near(p, ring(), 3), gm => (tiptoe ? toward(ring, true) : toward(ring))(gm));
+    press(g, 0, 0);   // and stops, as asked
+    assert.ok(near(p, ring(), 6), "on the ring");
+    run(g, CFG.HEAR_COOLDOWN + 2);
+    assert.deepEqual([g.tut.step, g.tut.done[1]], tiptoe ? [3, true] : [2, false], `tiptoe ${tiptoe}`);
+  }
+});
+
 test("step 2: after hearMax turns, standing behind him and near is enough", () => {
   const g = atHisBack();
   g.tut.heard = T.hearMax;
@@ -152,13 +168,14 @@ test("step 4 that times out stands the fallen friend up", () => {
   assert.deepEqual([g.tut.step, bot.state, g.tut.done[3]], [5, "ok", false]);
 });
 
-test("step 5: a slip while he searches where he last saw the player is done too; on a look it is not", () => {
+test("step 5: a slip while he searches after a chase of the player is done too, though the kid ran home; on a look it is not", () => {
   for (const [state, expected] of [["search", [6, true]], ["look", [5, false]]]) {
     const g = chased(newLesson(), 0);
+    step(g, DT);   // the chase is on
+    assert.equal(g.big.state, "chase");
     Object.assign(g.big, { state, timer: 9 });
-    place(g.littles[0], g.spawns.small[0].x, g.spawns.small[0].y);   // out of his sight
+    place(g.littles[0], g.spawns.small[0].x, g.spawns.small[0].y);   // home, far from where he saw him
     g.big.dir = Math.PI / 2;
-    g.big.lastSeen = { x: g.littles[0].x, y: g.littles[0].y };
     slipNow(g);
     assert.deepEqual([g.tut.step, g.tut.done[4]], expected, state);
   }
