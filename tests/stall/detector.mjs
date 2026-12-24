@@ -1,9 +1,9 @@
 // SPEC-037 AC 1: the stall detector — a test helper (never part of the site). Watches the Big One over a run and flags him
 // - "short": for more than CFG.BALANCE.STALL.TIME s of game time he stays inside CFG.BALANCE.STALL.MOVE_CELLS cells of where the
-//   window began while he is in patrol or search and is not stunned, red, slipped, looking after a hearing, resting after a push,
-//   kind or in a scripted tutorial pause;
+//   window began while he is in patrol or search and is not stunned, red, slipped, looking after a hearing, resting after a push
+//   or kind;
 // - "long": for more than STALL.LONG_TIME s he stays inside the same radius in patrol, search and look together (the look → 1-frame
-//   patrol → look loop of a boxed-in Dad), not stunned, red, slipped, kind or in the tutorial script.
+//   patrol → look loop of a boxed-in Dad), not stunned, red, slipped or kind.
 // Pure: it reads the game and keeps its own anchors.
 import { CELL, CFG } from "../../src/core/index.js";
 
@@ -11,13 +11,13 @@ import { CELL, CFG } from "../../src/core/index.js";
 export function stallExempt(g) {
   const b = g.big;
   return !(b.state === "patrol" || b.state === "search") || b.stun > 0 || b.blush > 0 || b.slip > 0 || b.pushCd > 0 || !!b.kind ||
-    b.hearTurnT > 0 || b.hearLook > 0 || (g.tutorialGame === 1 && g.tut.script) || g.phase === "won";
+    b.hearTurnT > 0 || b.hearLook > 0 || g.phase === "won";
 }
 // the long check's own exemptions: only the states where he cannot walk at all (and the stands that end by themselves)
 function longExempt(g) {
   const b = g.big;
   return !(b.state === "patrol" || b.state === "search" || b.state === "look") || b.stun > 0 || b.blush > 0 || b.slip > 0 || !!b.kind ||
-    (g.tutorialGame === 1 && g.tut.script) || g.phase === "won";
+    g.phase === "won";
 }
 export function stallDetector() {
   const S = CFG.BALANCE.STALL, stalls = [];

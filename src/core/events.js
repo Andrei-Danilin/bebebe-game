@@ -1,5 +1,5 @@
 // SPEC-039: the active game's effect queue and event log — emit (an effect for the client), logEvent / logEcon (the
-// gameplay log) and the practice's hint flags the log feeds. A leaf over the config and the active game, so every rule module can
+// gameplay log). A leaf over the config and the active game, so every rule module can
 // use it without importing the game (game.js imports the rules, not the other way round). Core module.
 import { CFG } from "./config.js";
 import { G } from "./active.js";
@@ -47,13 +47,5 @@ export function logEcon(type, data) { const e = logEvent(type, data); if (G.fx) 
 export function logEvent(type, data) {
   const e = { t: G.stats.time, type, ...data };
   pushEvent(G, e);                                           // SPEC-040: a ring — nothing is moved when the log is full
-  if (G.tutorialGame === 2) tutorialNote(e);                 // SPEC-029: подсказки тренировки 2
   return e;
-}
-// событие игры в тренировке 2 → флаг сделанного для подсказок: предмет взял игрок, папа поскользнулся, спасалка игрока
-function tutorialNote(e) {
-  const p = G.littles[0];
-  if (e.type === "item" && e.who === p.id) G.tut.did[1] = true;
-  else if (e.type === "slip") G.tut.did[2] = true;
-  else if (e.type === "kit" && e.who === p.id) G.tut.did[4] = true;
 }

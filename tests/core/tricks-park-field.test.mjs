@@ -305,8 +305,8 @@ test("sprinklers: same seed, same sprays; Dad never in an active spray over a pl
 });
 
 test("AC 4: practice games have neither puddles nor sprinklers", () => {
-  for (const world of ["park", "field"]) for (const practice of [1, 2]) {
-    const g = createGame({ world, n: 1, practice, seed: 1, fx: false });
+  for (const world of ["park", "field"]) {
+    const g = createGame({ world, n: 1, practice: 1, seed: 1, fx: false });
     assert.equal(g.trick, null);
     for (let i = 0; i < 300; i++) step(g, DT);
     assert.deepEqual(g.events.filter(e => e.type === "splash" || e.type === "sprinkler"), []);

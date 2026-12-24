@@ -174,16 +174,14 @@ test("same seed → same level and same trick state after the same steps (a diff
 test("AC 4: practice games and the tutorial have no trick, nothing of it runs", () => {
   const calls = [];
   withFake({ ...spots(3), init: () => calls.push("init"), step: () => calls.push("step"), bigStep: () => { calls.push("big"); return false; } }, () => {
-    for (const practice of [1, 2]) {
-      const g = createGame({ world: "park", n: 1, practice, seed: 1, fx: false });
-      assert.equal(g.trick, null, `practice ${practice}`);
-      for (let i = 0; i < 120; i++) step(g, DT);
-      assert.equal(g.trick, null);
-    }
+    const g = createGame({ world: "park", n: 1, practice: 1, seed: 1, fx: false });
+    assert.equal(g.trick, null);
+    for (let i = 0; i < 120; i++) step(g, DT);
+    assert.equal(g.trick, null);
     assert.deepEqual(calls, [], "no hook ran");
     // a normal level in the same session does
-    const g = createGame({ world: "park", n: 1, seed: 1, fx: false });
-    step(g, DT);
+    const normal = createGame({ world: "park", n: 1, seed: 1, fx: false });
+    step(normal, DT);
     assert.equal(calls.filter(c => c === "init").length, 1);
   });
 });

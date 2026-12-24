@@ -1,6 +1,6 @@
 // SPEC-032 AC 2–4: Dad does not always hear running feet. When the noise reaches NOISE_TURN he turns only with chance
 // HEAR_CHANCE (the game's seeded rng: repeatable); a miss resets the noise and waits HEAR_MISS_COOLDOWN; the turn takes
-// HEAR_TURN_TIME; practice game 1 keeps chance CFG.TUTORIAL.hearChance (1). a chance of 1 draws no rng (practice 1).
+// HEAR_TURN_TIME; the lesson's tiptoe step (SPEC-126) always hears: a chance of 1 draws no rng.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CELL, CFG, createGame, hearNoise, inSafe, los, seeSolidAt, withGame } from "../../src/core/index.js";
@@ -31,8 +31,8 @@ function tryOnce(g, spot) {
   });
 }
 
-test("SPEC-032 numbers: chance 0.6, miss cooldown 1.5 s, turn 0.35 s, practice 1 hears always", () => {
-  assert.deepEqual([CFG.HEAR_CHANCE, CFG.HEAR_MISS_COOLDOWN, CFG.HEAR_TURN_TIME, CFG.TUTORIAL.hearChance], [0.6, 1.5, 0.35, 1]);
+test("SPEC-032 numbers: chance 0.6, miss cooldown 1.5 s, turn 0.35 s", () => {
+  assert.deepEqual([CFG.HEAR_CHANCE, CFG.HEAR_MISS_COOLDOWN, CFG.HEAR_TURN_TIME], [0.6, 1.5, 0.35]);
   assert.ok(CFG.HEAR_MISS_COOLDOWN < CFG.HEAR_COOLDOWN, "a miss waits less than a turn");
 });
 
@@ -53,7 +53,7 @@ test("Dad turns with chance HEAR_CHANCE; a miss resets the noise and waits HEAR_
   assert.notDeepEqual(run(6).map(r => r.turned), a.map(r => r.turned), "another seed, other misses");
 });
 
-test("a chance of 1 draws no rng and always turns (practice 1 hears like this); practice 1 hears always, practice 2 not", () => {
+test("a chance of 1 draws no rng and always turns : the lesson's tiptoe step hears like this, its last step as in the game", () => {
   const keep = CFG.HEAR_CHANCE;
   try {
     CFG.HEAR_CHANCE = 1;
@@ -63,10 +63,13 @@ test("a chance of 1 draws no rng and always turns (practice 1 hears like this); 
     // a turn draws HEAR_LOOK (as before SPEC-032) and nothing else: exactly one draw
     assert.deepEqual([...new Set(r.map(x => x.draws))], [1]);
   } finally { CFG.HEAR_CHANCE = keep; }
-  const p1 = createGame({ world: "park", n: 1, seed: 4, fx: false, practice: 1, slots: [{ slot: "p1" }] }), s1 = openSpot(p1);
-  const r1 = Array.from({ length: 50 }, () => tryOnce(p1, s1));
-  assert.ok(r1.every(x => x.turned && x.draws === 1), "practice 1: chance 1 (the tiptoe lesson)");
-  const p2 = createGame({ world: "park", n: 1, seed: 4, fx: false, practice: 2, slots: [{ slot: "p1" }] }), s2 = openSpot(p2);
-  const r2 = Array.from({ length: 100 }, () => tryOnce(p2, s2));
-  assert.ok(r2.some(x => !x.turned), "practice 2: HEAR_CHANCE");
+  const lesson = at => {
+    const g = createGame({ world: "park", n: 1, seed: 4, fx: false, practice: 1, slots: [{ slot: "p1" }] });
+    g.tut.step = at;
+    return { g, spot: openSpot(g) };
+  };
+  const two = lesson(2), r2 = Array.from({ length: 50 }, () => { two.g.tut.heard = 0; return tryOnce(two.g, two.spot); });
+  assert.ok(r2.every(x => x.turned && x.draws === 1), "the tiptoe step: chance 1");
+  const seven = lesson(7), r7 = Array.from({ length: 100 }, () => tryOnce(seven.g, seven.spot));
+  assert.ok(r7.some(x => !x.turned), "the last step: HEAR_CHANCE");
 });

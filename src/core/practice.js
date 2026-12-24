@@ -1,24 +1,18 @@
-// SPEC-029 / SPEC-011: the practice games of the tutorial — their map, setup, scripted bot and Big One, hint state. Core module.
+// SPEC-029 / SPEC-126: the practice game is the playable lesson — its map, its seven steps and what each step lets the game do. Core module.
 import { CELL, CFG, COLS, ROWS } from "./config.js";
 import { angDiff, dist, mulberry32 } from "./util.js";
 import { applyWorld, connectivity } from "./level/build.js";
 import { houseDoor, placeSmallHome } from "./level/generate.js";
 import { BIG_HOUSE, bigHouse, hWallTo, vWallTo } from "./level/layouts.js";
 import { G } from "./active.js";
-import { emit } from "./events.js";
+import { emit, eventsSince } from "./events.js";
 
 // SPEC-012: a game's stock { shared, kisses, kits, gloves: { mittens, mega } } (local play: one pool for p1/p2)
 /** @import { Stock } from "./game.js" */
 /** @type {(s: any) => Stock} */
 export const stockOf = s => ({ shared: s?.shared ?? true, kisses: s?.kisses ?? 0, kits: s?.kits ?? 0, gloves: { mittens: s?.gloves?.mittens ?? 0, mega: s?.gloves?.mega ?? 0 } });
-// SPEC-012: the practice option — a step (1, 2) or { step, map, hearts, bots, stock, script } (script: an id — "game1" is the
-// scripted push of practice 1, below) → plain data with today's defaults from CFG.TUTORIAL; nothing → null
-export function practiceOf(p) {
-  if (!p) return null;
-  const o = typeof p === "number" ? { step: p } : p, T = CFG.TUTORIAL, s = o.step;
-  return { step: s, map: o.map ?? "tutorial", hearts: o.hearts ?? T["hearts" + s], bots: o.bots ?? T.bots,
-    stock: stockOf(o.stock ?? (s === 2 ? { kisses: T.kisses, kits: T.kits } : null)), script: o.script ?? (s === 1 ? "game1" : null) };
-}
+// the lesson's own stock (the real one is never spent)
+const lessonStock = () => stockOf({ kisses: CFG.TUTORIAL.kisses, kits: CFG.TUTORIAL.kits });
 
 // ---------- SPEC-029: карта тренировок обучения ----------
 // Своя, всегда одна и та же (без случайности): поляна в левом верхнем углу ≈ CFG.TUTORIAL.mapArea площади карты (21 × 14 клеток
@@ -54,56 +48,116 @@ export function applyTutorialMap() {
   G.levelInfo = { world: G.world, lv: G.level, type: "tutorial", attempt: 0, fallback: false, cached: false, ms: 0 };
 }
 
-// SPEC-012: G.tutorialGame (номер тренировки, 0 — обычный уровень), G.tut (сценарий и подсказки), G.tutorialInv (свой запас) — в игре.
-// тренировка построена (resetWorld): свой запас (тренировка 2 — поцелуи и спасалка из CFG.TUTORIAL), свои подсказки вместо
-// «Нажми 🩹» и «Папа услышал топот»; тренировка 1 — сценарий: папа стоит на поляне лицом к боту, бот бежит на него
+// ---------- SPEC-126: the lesson's steps ----------
+// G.tut: step 1…7 (0 — a normal level), t — seconds in the step, from — the events logged before it, face — where Dad looks while he stands,
+// heard — how often he turned round, fell — the friend went down, target — { x, y } px or null, done — the steps whose action worked
+const LAST = 7;
+const player = () => G.littles[0], friend = () => G.littles[1];
+const all = () => true, none = () => false;
+const angleFrom = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+const spot = p => ({ x: p.x, y: p.y });
+const cellPoint = (/** @type {number[]} */ c) => ({ x: c[0] * CELL, y: c[1] * CELL });
+// a place `gap` px behind a Dad who looks along dir
+const behindDad = (dir, gap) => { const d = G.big.r + player().r + gap; return { x: G.big.x - Math.cos(dir) * d, y: G.big.y - Math.sin(dir) * d }; };
+const faceAway = () => { G.tut.face = angleFrom(player(), G.big); };
+const happened = (type, result) => eventsSince(G.tut.from).some(e => e.type === type && e.result === result);
+const hugged = () => G.stats.playerHugs > 0;
+const snuck = () => {
+  const p = player(), near = G.big.r + p.r + CFG.TUTORIAL.nearCells * CELL;
+  return hugged() || (p.state === "ok" && dist(p, G.big) < near && angDiff(G.big.dir, angleFrom(G.big, p)) > CFG.BEHIND_ANGLE);
+};
+// step 4: until the friend has fallen Dad turns to him, the friend runs at Dad
+const baiting = l => !G.tut.fell && l === friend();
+const baitPose = () => (G.tut.fell ? { face: null, bait: null } : { face: angleFrom(G.big, friend()), bait: friend() });
+const nearestBanana = () => {
+  let best = null;
+  for (const it of G.items) if (it.kind === "banana" && (!best || dist(it, player()) < dist(best, player()))) best = it;
+  return best && spot(best);
+};
+function startSolo() {
+  G.big.hp = CFG.TUTORIAL.soloHearts;
+  G.tutorialInv = lessonStock();
+  G.itemCd = CFG.TUTORIAL.itemEvery;
+}
+// What a step lets the game do. pose — Dad stands ({ face, bait }); without it he walks. hears / pushes — whom. alert — he never mishears.
+// botHugs, items ("level" — a normal level's, "none", "banana" — one always lies, "mixed"), enter, refill (kisses never run out), target, done
+/** @typedef {{ pose?: () => { face: number | null, bait: any }, hears: (l: any) => boolean, pushes: (l: any) => boolean, alert?: boolean, botHugs: boolean,
+ *   items: "level" | "none" | "banana" | "mixed", enter?: () => void, refill?: boolean, target?: () => { x: number, y: number } | null, done?: () => boolean }} Step */
+/** @type {Step} */
+const PLAIN = { hears: all, pushes: all, botHugs: true, items: "level" };
+/** @type {Step} */
+const STILL = { pose: () => ({ face: G.tut.face, bait: null }), hears: none, pushes: none, botHugs: false, items: "none" };
+/** @type {Omit<Step, "items">} */
+const WALK = { hears: all, pushes: all, botHugs: false };
+/** @type {Step[]} */
+const STEPS = [
+  PLAIN,
+  { ...STILL, enter: faceAway, target: () => cellPoint(CFG.TUTORIAL_LOOK.runTo), done: () => dist(player(), cellPoint(CFG.TUTORIAL_LOOK.runTo)) <= CFG.TUTORIAL.markR * CELL },
+  { ...STILL, enter: faceAway, hears: l => l === player() && G.tut.heard < CFG.TUTORIAL.hearMax, alert: true, target: () => behindDad(G.tut.face, CELL / 2), done: snuck },
+  { ...STILL, target: () => behindDad(G.big.dir, 2), done: hugged },
+  { ...STILL, pose: baitPose, pushes: baiting, target: () => spot(friend()), done: () => G.tut.fell && friend().state === "ok" },
+  { ...WALK, items: "banana", target: nearestBanana, done: () => happened("slip") },
+  { ...STILL, enter: () => { G.items = []; }, pose: () => ({ face: angleFrom(G.big, player()), bait: null }), refill: true,
+    target: () => spot(G.big), done: () => happened("kiss", "hit") },
+  { ...WALK, botHugs: true, items: "mixed", enter: startSolo, done: () => G.big.hp <= 0 }
+];
+const now = () => STEPS[G.tut.step];
+// what the other core modules ask about the running step (a normal level: the plain answers)
+export const dadPose = () => now().pose?.() ?? null;
+export const dadMayPush = l => now().pushes(l);
+export const dadHears = l => now().hears(l);
+export const hearChance = () => (now().alert ? 1 : CFG.HEAR_CHANCE);
+export const botMayHug = () => now().botHugs;
+export const botBaits = b => dadPose()?.bait === b;
+export const itemRule = () => now().items;
+export const heartFloor = () => (G.tut.step > 0 && G.tut.step < LAST ? CFG.TUTORIAL.soloHearts : 0);   // Dad cannot be won early
+
+function enterStep(step) {
+  Object.assign(G.tut, { step, t: 0, from: G.eventSeq, fell: false });
+  now().enter?.();
+}
+// built (resetWorld): the lesson's own stock, no kit / heard hints, Dad on the meadow with his back to the player
 export function tutorialSetup() {
-  const T = CFG.TUTORIAL, g2 = G.tutorialGame === 2;
-  G.tut = { script: G.practice.script === "game1", scriptT: 0, hint: g2 ? 1 : 0, bothDown: 0, seq: 1, hintT: 0, fell: false, did: [false, false, false, false, false] };
-  G.tutorialInv = stockOf(G.practice.stock);              // свой запас (настоящий не тратится; ни coins, ни spent)
+  G.tut = { step: 0, t: 0, from: 0, face: 0, heard: 0, fell: false, target: null, done: new Array(LAST).fill(false), bothDown: 0 };
+  G.tutorialInv = lessonStock();
   G.kitHintDone = true; G.heardHintDone = true;
-  if (g2) G.itemCd = T.itemEvery;                            // первый предмет — через itemEvery сек
-  if (G.tutorialGame === 1) {
-    const [x, y] = CFG.TUTORIAL_LOOK.dadStart, b = G.littles[1];
-    Object.assign(G.big, { x: x * CELL, y: y * CELL, state: "look", timer: T.scriptMax, dir: Math.atan2(b.y - y * CELL, b.x - x * CELL) });
+  Object.assign(G.big, cellPoint(CFG.TUTORIAL_LOOK.dadStart));
+  enterStep(1);
+  G.big.dir = G.tut.face;
+  G.tut.target = now().target();
+}
+// лежат оба — через bothDownStand сек встают в домике маленьких (проиграть нельзя)
+function standUp(dt) {
+  if (!G.littles.every(l => l.state === "down")) { G.tut.bothDown = 0; return; }
+  G.tut.bothDown += dt;
+  if (G.tut.bothDown < CFG.TUTORIAL.bothDownStand) return;
+  G.tut.bothDown = 0;
+  for (const l of G.littles) {
+    const sp = G.spawns.small[l.id];
+    Object.assign(l, { state: "ok", x: sp.x, y: sp.y, kx: 0, ky: 0, rescue: 0, helped: false, path: [], moving: false, invuln: CFG.INVULN_AFTER_RESCUE });
+    emit("pop", { key: "back", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
   }
 }
-// каждый кадр тренировки: лежат оба — через bothDownStand сек встают в домике маленьких (проиграть нельзя);
-// тренировка 1: конец сценария (бот упал) и шаги подсказки — 1 «друг упал» → 2 «подкрадись сзади» → 3 «обними 3 раза»
+function cheer() {
+  const p = player();
+  emit("pop", { key: "superStep", args: [], x: p.x, y: p.y - 64, color: "#fde047" });
+  emit("burst", { kind: "star", x: p.x, y: p.y - 10, n: 16, color: "#fde047" });
+  emit("sfx", { name: "star", slot: p.slot });
+}
+// the step is over when its action worked (the last one: the win is on) — or, before the last, after stepMax: nobody gets stuck
+function advance() {
+  const t = G.tut, step = t.step;
+  if (!t.done[step - 1] && now().done()) {
+    t.done[step - 1] = true;
+    if (step < LAST) { cheer(); enterStep(step + 1); }
+  } else if (step < LAST && t.t >= CFG.TUTORIAL.stepMax) enterStep(step + 1);
+}
+// every step of the lesson, after the contacts and the rescues
 export function updateTutorial(dt) {
-  const T = CFG.TUTORIAL;
-  if (G.littles.every(l => l.state === "down")) {
-    G.tut.bothDown += dt;
-    if (G.tut.bothDown >= T.bothDownStand) {
-      G.tut.bothDown = 0;
-      for (const l of G.littles) {
-        const sp = G.spawns.small[l.id];
-        Object.assign(l, { state: "ok", x: sp.x, y: sp.y, kx: 0, ky: 0, rescue: 0, helped: false, path: [], moving: false, invuln: CFG.INVULN_AFTER_RESCUE });
-        emit("pop", { key: "back", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
-      }
-    }
-  } else G.tut.bothDown = 0;
-  if (G.tutorialGame === 2) { updateHints2(dt); return; }
-  const p = G.littles[0], bot = G.littles[1];
-  // сценарий кончается, когда бот упал, — или через scriptMax сек (бота так и не толкнули: сразу подсказка 2)
-  if (G.tut.script && bot.state !== "ok") G.tut.script = false;
-  else if (G.tut.script && (G.tut.scriptT += dt) >= T.scriptMax) { G.tut.script = false; if (!G.tut.hint) G.tut.hint = 2; }
-  if (G.tut.hint !== 1 && bot.state === "down") G.tut.hint = 1;   // друг упал (и снова) — подсказка 1; один шаг назад разрешён
-  else if (G.tut.hint === 1 && bot.state === "ok") G.tut.hint = 2;
-  else if (G.tut.hint === 2 && (G.stats.playerHugs > 0 || (p.state === "ok" && dist(p, G.big) < G.big.r + p.r + T.nearCells * CELL
-    && angDiff(G.big.dir, Math.atan2(p.y - G.big.y, p.x - G.big.x)) > CFG.BEHIND_ANGLE))) G.tut.hint = 3;
-}
-// тренировка 2: подсказки по одной — 1 «возьми предмет» → 2 «заведи папу на банан» → 3 «пошли поцелуй»; каждая — пока её не сделали
-// хоть раз или hintTimeout сек (сделанные раньше пропускаются); первое падение игрока — 4 «встань спасалкой» (вместо обычной
-// «Нажми 🩹»; пока лежит, не дольше hintTimeout), потом снова та, что прервали. tut.seq — следующая по порядку
-function updateHints2(dt) {
-  const p = G.littles[0], did = G.tut.did;                     // флаги ставит tutorialNote (по событиям) и throwKiss
-  const nextSeq = () => { while (G.tut.seq <= 3 && did[G.tut.seq]) G.tut.seq++; return G.tut.seq <= 3 ? G.tut.seq : 0; };
-  if (!G.tut.fell && p.state === "down") { G.tut.fell = true; if (!did[4]) { G.tut.hint = 4; G.tut.hintT = 0; } }
-  if (!G.tut.hint) return;
-  G.tut.hintT += dt;
-  if (did[G.tut.hint] || G.tut.hintT >= CFG.TUTORIAL.hintTimeout || (G.tut.hint === 4 && p.state !== "down")) {
-    if (G.tut.hint !== 4) G.tut.seq = G.tut.hint + 1;
-    G.tut.hint = nextSeq(); G.tut.hintT = 0;
-  }
+  standUp(dt);
+  G.tut.t += dt;
+  if (friend().state === "down") G.tut.fell = true;
+  advance();
+  if (now().refill) G.tutorialInv.kisses = CFG.TUTORIAL.kisses;
+  G.tut.target = now().target?.() ?? null;
 }

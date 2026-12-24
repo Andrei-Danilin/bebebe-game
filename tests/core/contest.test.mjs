@@ -38,7 +38,7 @@ test("a player's hug pops coins over his head, a bot's does not", () => {
   hugNow(bot.g);
   assert.equal(bot.g.stats.hugs, 1);
   assert.deepEqual([pops(bot.g), sfx(bot.g, "coin").length], [[], 0], "a bot earns nothing");
-  const practice = hugScene({ tutorial: 2 });
+  const practice = hugScene({ tutorial: 1 });
   hugNow(practice.g);
   assert.deepEqual(pops(practice.g), [], "a practice game pays and pops nothing");
 });

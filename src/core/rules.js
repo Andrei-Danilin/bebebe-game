@@ -14,6 +14,7 @@ import { canAct, inDanger, inSafe, los, seeSolidAt } from "./world.js";
 import { dadDown, itemLife, touchWorldItem, worldItemKind } from "./worlditems.js";
 import { emitPickup, hugContact, hugReady, hugSound, pickKey, pickupKind, touchesItem, touchesStar } from "./pickup.js";
 import { bigCanPush } from "./vision.js";
+import { dadMayPush, heartFloor, itemRule } from "./practice.js";
 import { G } from "./active.js";
 
 // прибавка улучшения k для этого маленького: его уровень (взят при создании; у ботов нет) × step
@@ -50,8 +51,8 @@ function widePush(t) {
   emit("sfx", { name: "wide_push", slot: BIG });
   countPush();
 }
-// SPEC-029: передышка папы после толчка; в тренировке 2 он слабее — × TUTORIAL.pushCooldownMult; SPEC-108: в Парке дольше — × WORLD_EASE.recover
-const pushRecover = () => CFG.PUSH_RECOVER * worldEase(G.world).recover * (G.tutorialGame === 2 ? CFG.TUTORIAL.pushCooldownMult : 1);
+// SPEC-029: передышка папы после толчка; в тренировке он слабее — × TUTORIAL.pushCooldownMult; SPEC-108: в Парке дольше — × WORLD_EASE.recover
+const pushRecover = () => CFG.PUSH_RECOVER * worldEase(G.world).recover * (G.tutorialGame ? CFG.TUTORIAL.pushCooldownMult : 1);
 function push(t, wide = false) {
   const a = Math.atan2(t.y - G.big.y, t.x - G.big.x);
   for (const l of G.littles) if (l.state === "down" && helps(t, l)) l.rescue = 0;   // помощника толкнули — спасение сначала
@@ -73,7 +74,7 @@ function push(t, wide = false) {
   // первый раз за уровень упал игрок со спасалками — короткая подсказка «Нажми 🩹» (SPEC-007)
   if (t.kind === "player" && !G.kitHintDone && invOf(t).kits > 0) { G.kitHintDone = true; emit("hint", { kind: "kit", slot: t.slot }); }
   G.big.pushCd = CFG.PUSH_STAND;
-  G.big.noPush = pushRecover();             // передышка: какое-то время никого не толкает (SPEC-029: в тренировке 2 — дольше)
+  G.big.noPush = pushRecover();             // передышка: какое-то время никого не толкает (SPEC-029: в тренировке — дольше)
   emit("burst", { kind: "dust", x: t.x, y: t.y, n: 10, color: "#e5d3a1" });
   emit("sfx", { name: "fall", slot: t.slot });   // SPEC-047: the kid sits down a moment after the push (the client delays it: LOOK.AUDIO.DELAY.fall)
   if (wide) return;                         // SPEC-022: широкий толчок — одно «ВЖУХ!» на всех (widePush)
@@ -98,7 +99,7 @@ function hug(l, a) {
   const gl = l.kind === "player" ? gloveOf(l.id) : null;
   if (gl) { power = hugPower(l); if (perKid()) l.gloveCharges--; else G.stock.gloves[gl]--; logEcon("spent", { slot: l.slot, kind: "glove", glove: gl }); }   // рукавицы: сразу 2–3 сердечка
   const mood0 = bigMood();
-  G.big.hp = Math.max(0, G.big.hp - power); G.big.hugCd = CFG.HUG_STUN + 0.3; G.big.stun = CFG.HUG_STUN; G.big.stunFace = a; G.big.flash = 0.3;
+  G.big.hp = Math.max(heartFloor(), G.big.hp - power); G.big.hugCd = CFG.HUG_STUN + 0.3; G.big.stun = CFG.HUG_STUN; G.big.stunFace = a; G.big.flash = 0.3;
   G.big.stunTurn = Math.abs(normAng(a - G.big.dir)) / CFG.HUG_STUN;   // медленно поворачивается, пока в шоке
   G.big.state = "chase"; G.big.lastSeen = { x: l.x, y: l.y };
   G.big.slip = 0; G.big.slideT = 0; G.big.watch = 0; G.big.cake = 0;   // SPEC-043: the hug ends whatever held him (slide, plane look, cupcake walk)
@@ -172,7 +173,7 @@ function perSlotCounts(paid) {
 export function winNow() {
   G.pendingWin = 0;
   if (G.phase === "won" || G.phase === "rain") return;
-  if (G.tutorialGame) { G.phase = "won"; logEcon("practiceWin", { step: G.tutorialGame }); return; }   // SPEC-029: тренировка — без экрана победы и награды, дальше по обучению (клиент)
+  if (G.tutorialGame) { G.phase = "won"; logEcon("practiceWin"); return; }   // SPEC-029: тренировка — без экрана победы и награды, дальше по обучению (клиент)
   // SPEC-051: a boss level's win is final only after the coin rain (the win is logged and the jingle plays now, as always)
   const rain = isRainLevel();
   logEvent("win", {});
@@ -194,7 +195,6 @@ export function throwKiss(pi) {
   if (l.kissCd > 0) return false;
   invOf(l).kisses--;
   if (!G.tutorialGame) logEcon("spent", { slot: l.slot, kind: "kiss" });   // SPEC-029: запас тренировки — свой
-  if (G.tutorialGame === 2 && l.id === G.littles[0].id) G.tut.did[3] = true;   // SPEC-029: подсказка «пошли поцелуй» сделана
   l.kissCd = CFG.KISS_COOLDOWN;
   const dx = Math.cos(l.dir), dy = Math.sin(l.dir);
   G.kisses.push({ id: (G.kissSeq = G.kissSeq + 1), owner: pi, x: l.x + dx * l.r, y: l.y + dy * l.r, dx, dy, travel: 0 });
@@ -208,7 +208,7 @@ function kissHit(k) {
   logEvent("kiss", { who: k.owner, result: "hit", blush });
   if (!blush) return;   // в шоке (и 0.3 с после него) или уже красный — только сердечки
   const mood0 = bigMood();
-  G.big.hp = Math.max(0, G.big.hp - CFG.KISS_DAMAGE);
+  G.big.hp = Math.max(heartFloor(), G.big.hp - CFG.KISS_DAMAGE);
   if (bigMood() !== mood0) emit("mood", { level: bigMood() });
   G.big.blush = CFG.KISS_BLUSH; G.big.blushBy = k.owner;
   G.big.pushCd = 0; G.big.path = []; G.big.moving = false; G.big.flash = 0.2;
@@ -259,11 +259,15 @@ function normalKind(r) {
   if (r < S.boots + S.cloak + S.shield) return "shield";
   return own && r >= 1 - S.world ? own : "banana";
 }
+// SPEC-029: в тренировке — бананов bananaShare, остальное поровну (сапоги, плащ, щит); бананов меньше bananaMin — сразу банан
+function lessonKind(r) {
+  const T = CFG.TUTORIAL, o = (1 - T.bananaShare) / 3;
+  if (itemRule() === "banana" || r < T.bananaShare || G.items.filter(it => it.kind === "banana").length < T.bananaMin) return "banana";
+  if (r < T.bananaShare + o) return "boots";
+  return r < T.bananaShare + 2 * o ? "cloak" : "shield";
+}
 export function spawnItem() {
-  const r = rng(), T = CFG.TUTORIAL, o = (1 - T.bananaShare) / 3;
-  // SPEC-029: в тренировке — бананов bananaShare, остальное поровну (сапоги, плащ, щит); бананов меньше bananaMin — сразу банан
-  const kind = G.tutorialGame ? (r < T.bananaShare || G.items.filter(it => it.kind === "banana").length < T.bananaMin ? "banana" : r < T.bananaShare + o ? "boots" : r < T.bananaShare + 2 * o ? "cloak" : "shield")
-    : normalKind(r);
+  const r = rng(), kind = G.tutorialGame ? lessonKind(r) : normalKind(r);
   for (let k = 0; k < 80; k++) {
     const cx = 1 + Math.floor(rng() * (COLS - 2)), cy = 1 + Math.floor(rng() * (ROWS - 2));
     if (G.blocked[cy * COLS + cx] || (G.tutorialGame && !G.reachable[cy * COLS + cx])) continue;   // SPEC-029: не за изгородь тренировки
@@ -320,14 +324,16 @@ export function updateStars(dt) {
   G.bonusStars = G.bonusStars.filter(s => s.t < s.life);
 }
 
+// a new item every so often; SPEC-029: in the lesson's last step often (every TUTORIAL.itemEvery s, while fewer than TUTORIAL.itemMax)
+function spawnByTime(dt) {
+  const T = CFG.TUTORIAL;
+  G.itemCd = G.itemCd - (dt);
+  if (G.itemCd <= 0) { if (G.items.length < (G.tutorialGame ? T.itemMax : CFG.ITEM_MAX)) spawnItem(); G.itemCd = G.tutorialGame ? T.itemEvery : rand(CFG.ITEM_EVERY[0], CFG.ITEM_EVERY[1]); }
+}
 export function updateItems(dt) {
-  // SPEC-022: пока подобревший папа идёт домой, новых вещей нет; SPEC-029: в тренировке 1 их нет совсем, в тренировке 2 — часто
-  // (каждые TUTORIAL.itemEvery сек, пока их меньше TUTORIAL.itemMax)
-  if (!G.big.kind && G.tutorialGame !== 1) {
-    const T = CFG.TUTORIAL;
-    G.itemCd = G.itemCd - (dt);
-    if (G.itemCd <= 0) { if (G.items.length < (G.tutorialGame ? T.itemMax : CFG.ITEM_MAX)) spawnItem(); G.itemCd = G.tutorialGame ? T.itemEvery : rand(CFG.ITEM_EVERY[0], CFG.ITEM_EVERY[1]); }
-  }
+  const rule = itemRule();
+  // SPEC-022: пока подобревший папа идёт домой, новых вещей нет
+  if (!G.big.kind && (rule === "level" || rule === "mixed")) spawnByTime(dt);
   for (const l of G.littles) for (const k of ["boots", "cloak", "shield"]) l.fx[k] = Math.max(0, l.fx[k] - dt);
   for (const it of G.items) {
     it.t += dt;
@@ -354,6 +360,7 @@ export function updateItems(dt) {
     }
   }
   G.items = G.items.filter(it => it.t < it.life);
+  if (rule === "banana" && !G.items.some(it => it.kind === "banana")) spawnItem();   // SPEC-126: the banana step always has one
 }
 
 // SPEC-098: online (G.rewind) a human keeps his place against a bot that is on its feet: the bot gives way, never the kid (the Room moving him is a jump his client cannot predict)
@@ -385,6 +392,8 @@ export function separate(withBig = true) {
 }
 // SPEC-098: kid l stays r + R from Dad's place p (the present Dad, or online the Dad he sees); the client's own prediction asks it with the Dad it draws
 export function keepOutOf(l, p) { nudge(l, p, l.r + G.big.r); }
+// may Dad push kid l at all: not just rescued, not invisible, not at home, and (SPEC-126) the lesson's step lets him
+const pushable = l => l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l) && dadMayPush(l);
 // SPEC-062: the push geometry of kid l against Dad at `p`: within reach and in front of him
 const pushContact = (l, p) => Math.hypot(l.x - p.x, l.y - p.y) <= G.big.r + l.r + 4 && angDiff(p.dir, Math.atan2(l.y - p.y, l.x - p.x)) < 1.9;
 export function checkContacts() {
@@ -400,7 +409,7 @@ export function checkContacts() {
       const wants = l.kind === "player" || l.task === "attack";   // боты обнимают только когда сами решили
       if (wants && hugReady(l)) hug(l, Math.atan2(l.y - G.big.y, l.x - G.big.x));
     }
-    else if (pushContact(l, pose) && bigCanPush() && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
+    else if (pushContact(l, pose) && bigCanPush() && pushable(l)) pushHit(l);
   }
 }
 // ---------- Спасалка 🩹 (SPEC-007): игрок сразу встаёт там, где он есть — лёжа, по дороге в домик или отдыхая ----------

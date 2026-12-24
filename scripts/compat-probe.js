@@ -147,6 +147,7 @@ const literals = expr => [...expr.matchAll(/"([^"]*)"/g)].map(m => m[1]);
 // kind shows as a `dynamicEmits` count (the probe moves), and gets a line here
 const SOUND_PRODUCERS = { hugSound: core => [1, 2].map(core.hugSound) };
 const COVERED_EMITS = new Set(["emit(type, data)"]);   // core/pickup.js emitPickup: for (const [type, data] of pickupEffects(...)) emit(type, data)
+const LOCAL_POPS = new Set(["superStep"]);   // SPEC-126: pops of the practice game only (core/practice.js) — no Room ever sends one, so no part of the online game
 function producedEffects(core) {
   const out = [], o = { id: 1, x: 10, y: 10, kind: "boots" }, l = { x: 10, y: 10, slot: "p1" };
   for (const [kind, kinds] of [["star", ["star"]], ["coin", ["coin"]], ["item", ["boots", "cloak", "shield"]]]) for (const k of kinds) out.push(...core.pickupEffects(kind, { ...o, kind: k }, l));
@@ -166,7 +167,7 @@ function scanVocabulary(core) {
       for (const f of ["name", "key", "kind"]) {
         const v = new RegExp(`\\b${f}:\\s*([^,}]+)`).exec(args);
         if (!v) continue;
-        literals(v[1]).forEach(s => entry[f].add(s));
+        literals(v[1]).filter(s => !(f === "key" && LOCAL_POPS.has(s))).forEach(s => entry[f].add(s));
         if (f === "name") for (const [fn, names] of Object.entries(SOUND_PRODUCERS)) if (v[1].includes(fn + "(")) names(core).forEach(s => entry[f].add(s));
       }
     }

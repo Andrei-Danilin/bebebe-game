@@ -11,6 +11,7 @@ import { bigStepItem, slideStep } from "./worlditems.js";
 import { canSee, isPrey } from "./vision.js";
 import { G } from "./active.js";
 import { emit } from "./events.js";
+import { dadPose } from "./practice.js";
 
 // SPEC-012: a Big One a player moves (G.inputs.big): his timers run, he walks where the stick points at his chase speed
 // (not while stunned, slipping or red); no AI — no seeing, chasing, hearing or patrol (the push and button rules: SPEC-015)
@@ -75,6 +76,15 @@ function blushStep(dt) {
   G.big.dir = Math.atan2(th.y - G.big.y, th.x - G.big.x); G.big.path = [];
   return true;
 }
+// SPEC-126: Dad stands: he notices nothing he sees, turns round to feet he hears and back to his place; bait — the friend he pushes when close
+function lessonStand({ face, bait }, dt) {
+  G.big.state = "look";
+  if (hearNoise(dt)) G.tut.heard++;
+  if (G.big.hearTurnT > 0) { G.big.hearTurnT -= dt; G.big.dir = turnToward(G.big.dir, G.big.hearFace, G.big.hearRate * dt); }
+  else if (G.big.hearLook > 0) G.big.hearLook = Math.max(0, G.big.hearLook - dt);
+  else if (face !== null) G.big.dir = turnToward(G.big.dir, face, CFG.TUTORIAL.turnRate * dt);
+  if (bait?.state === "ok" && dist(G.big, bait) < G.big.r + bait.r + CFG.TUTORIAL.baitPushPad) pushHit(bait);
+}
 export function updateBig(dt) {
   G.big.flash = Math.max(0, G.big.flash - dt);
   G.big.hugCd = Math.max(0, G.big.hugCd - dt);
@@ -92,12 +102,8 @@ export function updateBig(dt) {
     return;
   }
 
-  if (G.tutorialGame === 1 && G.tut.script) {                // SPEC-029: сценарий тренировки 1 — стоит, поворачивается к боту и толкает его
-    const b = G.littles[1];
-    G.big.dir = turnToward(G.big.dir, Math.atan2(b.y - G.big.y, b.x - G.big.x), CFG.TUTORIAL.scriptTurn * dt);
-    if (b.state === "ok" && dist(G.big, b) < G.big.r + b.r + CFG.TUTORIAL.scriptPushPad) pushHit(b);
-    return;
-  }
+  const pose = dadPose();
+  if (pose) { lessonStand(pose, dt); return; }                // SPEC-126: a step of the lesson where Dad stands
   if (bigStepItem(dt)) return;                                // SPEC-043: the plane look and the walk to a cupcake (above the trick: he never chases then)
   if (bigStepTrick(dt)) return;                               // SPEC-042: the world trick may take his step (the school bell holds him)
   const speed = bigSpeeds();

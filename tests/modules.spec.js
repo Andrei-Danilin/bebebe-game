@@ -347,7 +347,7 @@ test("no `L()` / `I18N` use in src/core/", { tag: "@fast" }, () => {
 // never reads a LOOK key.
 const LOOK_NAME = /^(CARD_SCROLL$|ONLINE_UI$|HERO_PIC$|NET_PANEL$|MENU_FPS(_TOUCH)?$|WARM_START_MS$|TEXT_MEMO_MAX$|PICTURES_MAX$|CHAR_SPHERE$|QUALITY$|UI_DPR_CAP$|FADE_SETTLED$|CAM_|PHONE_|MINIMAP_|ART$|ART_(WAIT|FADE|LOG_MAX)$|HUD_PLATE$|PAPER|STORY_TEXT_|STORY_PIC$|TEXT_TEST_SCALE$|HOUSE_STYLE$|HOUSES$|LOSE_(DESK|PHONE)$|NAME_TAG$|BANNER_|PAD_|KISS_BTN$|TIPTOE_BTN$|STICK_ZONE$|ARROW_D$|OUTLINE_|SAFE_GLOW$|BOSS_SCALE$|STAR_BLINK$|DANGER_WARN$|BUBBLE_MIN$|LANG_SCREEN$|WIN_|PRICE_FIT_MARGIN$|BACK_CLOSE_WAIT$|VIEW_DT_MAX$|STICK_STACK_MAX$|UPDATE_NOTE$|AUDIO$|BTN$|CARD$|PANEL$|SAVE_NATIVE_TIMEOUT$|WEBVIEW_MIN_CHROME$|SPLASH_MAX_S$|FOLIAGE_FADE_RATE$)|_LOOK$/;   // SPEC-054: + SAVE_NATIVE_TIMEOUT, WEBVIEW_MIN_CHROME, SPLASH_MAX_S (client numbers, no rule: it is not in the core config, so a change of it never changes CORE_BUILD or redeploys the server); SPEC-032: + TIPTOE_BTN, BUBBLE_MIN, LANG_SCREEN; SPEC-033: + WIN_GAP; SPEC-034: + VIEW_DT_MAX; SPEC-035: + LOSE_TITLE_DESK; SPEC-047: + AUDIO; SPEC-123: + FOLIAGE_FADE_RATE
 const CONFIG_LOOK_ALLOW = {
-  TUTORIAL_LOOK: "the practice game reads TUTORIAL_LOOK.dadStart (where Dad stands in practice 1): gameplay, so the whole table stays in core config",
+  TUTORIAL_LOOK: "the lesson reads TUTORIAL_LOOK.dadStart and runTo (where Dad stands, where step 1 leads): gameplay, so the whole table stays in core config",
   HEAR_LOOK: "a rule, not a look: how many seconds the Big One keeps looking where he heard running feet (hearing.js)"
 };
 const importSrc = f => import(require("url").pathToFileURL(path.join(ROOT, f)).href);

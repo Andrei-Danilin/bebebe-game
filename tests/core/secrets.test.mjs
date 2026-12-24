@@ -299,7 +299,7 @@ test("bots count only for the group hug, and Dad's slips and snowballs: a bot's 
 });
 
 test("no secrets in a practice game, an online room, or once the level is won", () => {
-  assert.equal(createGame({ world: "park", n: 1, practice: 2, seed: 1, fx: false }).secrets, null);
+  assert.equal(createGame({ world: "park", n: 1, practice: 1, seed: 1, fx: false }).secrets, null);
   assert.equal(createGame({ world: "park", n: 1, mode: "online-a", seed: 1, fx: false }).secrets, null);
   assert.ok(createGame({ world: "park", n: 1, seed: 1, fx: false }).secrets);
   const spin = phase => { const g = scene("park", 3); g.phase = phase; g.pendingWin = 99; let a = 0; run(g, 6, () => { a += 8 * DT; Object.assign(g.inputs.p1, { mx: Math.cos(a), my: Math.sin(a) }); }); return found(g).length; };

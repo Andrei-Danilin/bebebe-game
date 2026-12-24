@@ -44,10 +44,8 @@ const withoutWorldItems = fn => {
   try { return fn(); } finally { Object.assign(CFG.WORLD_ITEM, keep); }
 };
 test("shares: a practice game never spawns a world item; a world whose item is the banana has none of its own", () => {
-  for (const p of [2]) {
-    const { out } = sample("field", 400, { practice: p });
-    assert.ok(Object.keys(out).every(k => ["banana", "boots", "cloak", "shield"].includes(k)), JSON.stringify(out));
-  }
+  const { out } = sample("field", 400, { practice: 1 });
+  assert.ok(Object.keys(out).every(k => ["banana", "boots", "cloak", "shield"].includes(k)), JSON.stringify(out));
   withoutWorldItems(() => { for (const w of WORLDS) assert.ok(Object.keys(sample(w, 300).out).every(k => ["banana", "boots", "cloak", "shield"].includes(k)), w); });
 });
 
@@ -208,7 +206,7 @@ test("football: a boss (level 20) is stunned for half the time; a practice game 
   Object.assign(g.littles[0], { x: 100, y: 40, moving: false });
   flight(g);
   assert.ok(Math.abs(g.big.slip - WI.football.time * WI.bossMul) < 0.1, `boss slip ${g.big.slip}`);
-  const p = clearGame("field", { practice: 2 });
+  const p = clearGame("field", { practice: 1 });
   const it2 = addItem(p, "football", 300, 300);
   runInto(p, p.littles[0], it2, 0);
   tick(p, 3);
@@ -350,7 +348,7 @@ test("the plane look waits for the blush: a red Dad (just kissed) does not turn 
 });
 
 test("cupcake: no effect in a practice game", () => {
-  const p = clearGame("city", { practice: 2 });
+  const p = clearGame("city", { practice: 1 });
   addItem(p, "cupcake", 480 + 2 * CELL, 320);
   withGame(p, () => { for (let i = 0; i < 120; i++) { updateBig(DT); updateItems(DT); } });
   assert.equal(p.big.slip, 0);
@@ -408,7 +406,7 @@ test("plane: he does not turn for a plane behind him, nor while chasing; it stop
   for (let j = 0; j < 80; j++) w.moveGrid[j * 120 + 45] = 1;             // wall at x = 360
   const path = throwPlane(w);
   assert.ok(path.at(-1)[0] < 362, "stopped at the wall");
-  const p = clearGame("school", { practice: 2 });
+  const p = clearGame("school", { practice: 1 });
   const it = addItem(p, "plane", 300, 320);
   runInto(p, p.littles[0], it, 0);
   tick(p, 3);
@@ -449,7 +447,7 @@ test("watermelon: the slide stops at a wall; a boss lies half the time; Dad walk
   addItem(k, "watermelon", 480, 320);
   tick(k);
   assert.equal(k.big.slip, 0);
-  const p = clearGame("beach", { practice: 2 });
+  const p = clearGame("beach", { practice: 1 });
   addItem(p, "watermelon", 480, 320);
   tick(p);
   assert.equal(p.big.slip, 0);
@@ -506,7 +504,7 @@ test("snowball: it flies 7 cells and is gone, a wall stops it (no bounce), a bos
   tick(b); Object.assign(b.littles[0], { x: 100, y: 40, moving: false });
   flight(b);
   assert.ok(Math.abs(b.big.slip - WI.snowball.time * WI.bossMul) < 0.1, `boss ${b.big.slip}`);
-  const p = clearGame("winter", { practice: 2 });
+  const p = clearGame("winter", { practice: 1 });
   const it4 = addItem(p, "snowball", 300, 320);
   runInto(p, p.littles[0], it4, 0);
   tick(p, 3);

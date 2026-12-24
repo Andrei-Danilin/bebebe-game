@@ -176,10 +176,10 @@
         "autoGoalCareful": 28
       },
       "src/core/big.js": {
-        "updateBig": 45
+        "updateBig": 42
       },
       "src/core/bots.js": {
-        "updateBots": 59
+        "updateBots": 58
       },
       "src/core/game.js": {
         "buildGame": 14,
@@ -190,7 +190,7 @@
       },
       "src/core/hearing.js": {
         "bigMark": 15,
-        "hearNoise": 16
+        "hearNoise": 15
       },
       "src/core/level/build.js": {
         "applyWorld": 14,
@@ -213,8 +213,7 @@
         "steerPoint": 14
       },
       "src/core/practice.js": {
-        "stockOf": 13,
-        "updateTutorial": 19
+        "stockOf": 13
       },
       "src/core/progress-rules.js": {
         "badProgressFields": 21,
@@ -225,11 +224,10 @@
         "walkDistances": 21
       },
       "src/core/rules.js": {
-        "checkContacts": 17,
+        "checkContacts": 15,
         "hug": 14,
-        "spawnItem": 15,
         "starSpotOk": 13,
-        "updateItems": 19
+        "updateItems": 18
       },
       "src/core/snapshot.js": {
         "encodeTrick": 20
@@ -543,7 +541,7 @@
         "drawHUDPhone": 74
       },
       "src/core/big.js": {
-        "updateBig": 81
+        "updateBig": 77
       },
       "src/core/bots.js": {
         "updateBots": 78
@@ -869,7 +867,6 @@
         "pickupSound": 1
       },
       "src/core/rules.js": {
-        "spawnItem": 3,
         "updateItems": 1
       },
       "src/core/tricks/bell.js": {
@@ -1116,10 +1113,10 @@
         "autoGoalCareful": 24
       },
       "src/core/big.js": {
-        "updateBig": 59
+        "updateBig": 55
       },
       "src/core/bots.js": {
-        "updateBots": 92
+        "updateBots": 91
       },
       "src/core/game.js": {
         "update": 29
@@ -1128,7 +1125,7 @@
         "findPath": 35
       },
       "src/core/hearing.js": {
-        "hearNoise": 18
+        "hearNoise": 17
       },
       "src/core/level/build.js": {
         "layoutLevel": 19
@@ -1150,8 +1147,7 @@
         "steerPoint": 20
       },
       "src/core/practice.js": {
-        "tutorialLevelGen": 17,
-        "updateTutorial": 21
+        "tutorialLevelGen": 17
       },
       "src/core/progress-rules.js": {
         "badProgressFields": 18,
@@ -1163,8 +1159,7 @@
       "src/core/rules.js": {
         "checkContacts": 17,
         "hug": 16,
-        "spawnItem": 16,
-        "updateItems": 34
+        "updateItems": 25
       },
       "src/core/snapshot.js": {
         "encodeTrick": 16
