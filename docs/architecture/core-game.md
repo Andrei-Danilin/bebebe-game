@@ -11,7 +11,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
 
 - **Game object**: all mutable state of one game is one plain-data object. `newGame(opts)` makes it, `createGame(opts)` builds it (`buildGame` on it) and returns it without making it active.
   - Its fields: `world`, `level`, `players`, `phase`, the entities (`littles`, `big`, `items`, `bonusStars`, `kisses`, `shots`), timers and ids, `stats`, `events`, `fx`, `inputs`, `stock`, the map (`obstacles` … `spawns`, the typed-array grids, `levelInfo`),
-    the practice state (`practice`, `tutorialGame`, `tut`, `tutorialInv`), the autopilot (`autoOn`, `autoStyle`, `autoNavs`, `autoMove`), and the fields of the tricks, finds, secrets and the coin rain, which their own sections describe.
+    the practice state (`tutorialGame`, `tut`, `tutorialInv`), the autopilot (`autoOn`, `autoStyle`, `autoNavs`, `autoMove`), and the fields of the tricks, finds, secrets and the coin rain, which their own sections describe.
   - Its rng stream is `rng = { s, draws }` (mulberry32's state).
   - `structuredClone(g)` copies a whole game that plays on exactly like the original (`tests/core/instances.test.mjs`).
 - **The active game** (`src/core/active.js`): the core works on `G`. `useGame(g)` sets it (one assignment), `withGame(g, fn)` runs `fn` on `g` and restores the previous game (also on a throw), `step(g, dt)` = `useGame(g); update(dt)`. Every core and client read goes through `G.<field>`.
@@ -38,10 +38,10 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - The client applies the events after the step (`applyGameEvent`): star coins and spent charges go into `progress` and are saved at once (quitting mid-level keeps them); the result goes through `payLevel` (world stars / won / unlocked, then each coin line through `addCoins` and a save), then the win screen (a `result` with `win: false`, the loss: `computeReward`'s loss branch pays what leaving early pays, then the lose screen).
   - When the win comes from the walk home ending early (at the start of a step), the reward's coin lines are logged after that step's other events. `perSlot` counts decide the medals and, online, each kid's coins (SPEC-109).
   - A practice game spends from its own stock and logs no `coins` / `spent` / `result`. See also [Coins economy](core-systems.md#coins-economy).
-- **Practice games**: `createGame({ practice: step | { step, map, hearts, bots, stock, script } })` → `G.practice` (plain data; `script` is an id: `"game1"` is the scripted push of practice 1 in `practice.js`).
-  - A practice win logs `practiceWin` and the game goes straight to `"won"`; the client's tutorial goes on after the step (`tutorialNext`), no hook re-enters the core. The client keeps the step of the next local game in `tutorial.js` `practiceStep`. See [Tutorial](client.md#tutorial).
+- **The practice game** is the playable lesson: `createGame({ practice: truthy })` sets `G.tutorialGame = 1`; its seven steps and what each lets the game do are the step table of `practice.js`, its map is `practice-map.js`, its numbers `CFG.TUTORIAL`.
+  - A practice win logs `practiceWin` and the game goes straight to `"won"`; the client's tutorial goes on after it (`tutorialNext`), no hook re-enters the core. The client keeps whether the next local game is the lesson in `tutorial-data.js` `lessonDue`. See [Tutorial](client.md#tutorial).
 - **The client's games**: every build is a new game object made active (`level.js` `buildLocal`).
-  - `playWorld` (startGame, selectWorld, the end of a practice game) continues the **local rng stream** `localRng` (`seedRandom`, `window.__bbSeed`). `resetWorld` builds the menus' **showcase** from a copy of that stream's state and never draws it.
+  - `playWorld` (startGame, selectWorld, the end of the lesson) continues the **local rng stream** `localRng` (`seedRandom`, `window.__bbSeed`). `resetWorld` builds the menus' **showcase** from a copy of that stream's state and never draws it.
   - The session's carry-over (`KEEP`: the event log until the next level starts, ids, the autopilot switches) is passed with `createGame({ keep })`; `rewardDue` is set by `startGame`.
   - Wardrobe, glove and try-on changes re-dress the shown game (`redress`), never rebuild it. The Big One's turn in the menus is the client's view angle `ui.menuSpin`.
   - The 3D models live in the client's map `models` (`three/characters.js`, `modelOf`), keyed by entity, never on the entities. Drawing changes no state: the menus' resets happen in `setMode`.

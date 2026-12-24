@@ -1,6 +1,6 @@
 // SPEC-011: the map of the running level — obstacles, bushes, homes, the grids for moving and seeing, what blocks what.
 // Core module (the level generator fills it).
-import { CELL, COLS, FH, FINE, FW, H, ROWS, W } from "./config.js";
+import { CELL, CFG, COLS, FH, FINE, FW, H, ROWS, W } from "./config.js";
 import { clamp } from "./util.js";
 import { trickDadSolid, trickSightOwn, trickSightSolid } from "./tricks/query.js";
 import { areaHas } from "./tricks/kit.js";
@@ -16,6 +16,8 @@ import { G } from "./active.js";
 export const inSafe = p => !!G.safeZone && p.x > G.safeZone.x && p.x < G.safeZone.x + G.safeZone.w && p.y > G.safeZone.y && p.y < G.safeZone.y + G.safeZone.h;
 export const inDangerXY = (x, y) => !!G.dangerZone && x > G.dangerZone.x && x < G.dangerZone.x + G.dangerZone.w && y > G.dangerZone.y && y < G.dangerZone.y + G.dangerZone.h;
 export const inDanger = p => inDangerXY(p.x, p.y);
+// Бежит (не на цыпочках): на ногах, идёт, доля скорости ≥ TIPTOE_MAX (на цыпочках — не больше TIPTOE_MULT)
+export const isRunning = l => !!l && l.state === "ok" && l.moving && l.speedFrac >= CFG.TIPTOE_MAX;
 // Может действовать сам: стоит на ногах, не на плечах у Большого, голова не кружится
 export const canAct = l => l.state === "ok" && l.hugAnim <= 0 && l.dizzy <= 0;
 

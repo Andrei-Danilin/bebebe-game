@@ -114,7 +114,7 @@ test("two kids out in one step with two rests used: the rests stop at 3", () => 
 });
 
 test("no loss in practice, in the rain, or after the win is decided", () => {
-  const practice = scene({ tutorial: 2 });
+  const practice = scene({ tutorial: 1 });
   for (let i = 0; i < 3; i++) timeOut(practice, i);
   assert.deepEqual([practice.stats.rests, practice.phase], [0, "play"], "a practice game lies down without a time");
   const decided = scene();

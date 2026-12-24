@@ -44,6 +44,7 @@ export * from "./hearing.js";
 export * from "./soundloops.js";
 export * from "./autopilot.js";
 export * from "./practice.js";
+export * from "./practice-map.js";
 export * from "./economy.js";
 export * from "./progress-rules.js";
 export * from "./online-reward.js";

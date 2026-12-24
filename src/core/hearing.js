@@ -2,13 +2,12 @@
 import { CELL, CFG } from "./config.js";
 import { angDiff, dist, normAng, rand, rng } from "./util.js";
 import { emit, logEvent } from "./events.js";
-import { inSafe, los, seeSolidAt } from "./world.js";
+import { inSafe, isRunning, los, seeSolidAt } from "./world.js";
 import { trickHearMul, trickMark } from "./tricks/query.js";
+import { dadHears, hearChance } from "./practice.js";
 import { G } from "./active.js";
 
 // ---------- SPEC-019: Большой слышит топот ----------
-// Бежит (не на цыпочках): на ногах, идёт, доля скорости ≥ TIPTOE_MAX (на цыпочках — не больше TIPTOE_MULT)
-export const isRunning = l => !!l && l.state === "ok" && l.moving && l.speedFrac >= CFG.TIPTOE_MAX;
 // Не слышит: в шоке (и при последней обнимашке), красный, лежит после банана, стоит после толчка, уровень выигран
 export const bigDeaf = () => G.phase === "won" || G.pendingWin > 0 || G.big.stun > 0 || G.big.blush > 0 || G.big.slip > 0 || G.big.pushCd > 0;
 export const stopHearing = () => { G.big.noise = 0; G.big.hearTurnT = 0; G.big.hearLook = 0; };
@@ -26,10 +25,11 @@ export function audible(l) {
   if (Math.hypot(dx, dy) > CFG.HEAR_RADIUS * CELL * loud || angDiff(G.big.dir, Math.atan2(dy, dx)) < CFG.VISION_HALF) return 0;
   return los(G.big.x, G.big.y, l.x, l.y, seeSolidAt) ? 1 : CFG.HEAR_WALL;
 }
+const heardFrom = l => (dadHears(l) ? audible(l) : 0);   // SPEC-126: a lesson's step may leave Dad deaf to a kid
 export function hearNoise(dt) {
   let add = 0, loud = null, best = 0, bestD = Infinity;
   if (G.big.hearCd <= 0 && bigListens()) for (const l of G.littles) {
-    const k = audible(l);
+    const k = heardFrom(l);
     if (!k) continue;
     const d = dist(l, G.big), c = CFG.NOISE_RATE * dt * k;
     add += c;
@@ -37,9 +37,9 @@ export function hearNoise(dt) {
   }
   G.big.noise = add > 0 ? G.big.noise + add : Math.max(0, G.big.noise - CFG.NOISE_DECAY * dt);
   if (G.big.noise < CFG.NOISE_TURN || !loud) return;
-  // SPEC-032: не всегда слышит — с вероятностью HEAR_CHANCE (тренировка 1 — TUTORIAL.hearChance); шанс 1 — без броска (игра до SPEC-032).
+  // SPEC-032: не всегда слышит — с вероятностью HEAR_CHANCE (урок «на цыпочках» — всегда); шанс 1 — без броска (игра до SPEC-032).
   // Не расслышал: шум сброшен, HEAR_MISS_COOLDOWN сек снова не слышит, не оборачивается
-  const chance = G.tutorialGame === 1 ? CFG.TUTORIAL.hearChance : CFG.HEAR_CHANCE;
+  const chance = hearChance();
   if (chance < 1 && rng() >= chance) {
     G.big.noise = 0; G.big.hearCd = CFG.HEAR_MISS_COOLDOWN;
     logEvent("hearMiss", { who: loud.id, kind: loud.kind });
@@ -53,6 +53,7 @@ export function hearNoise(dt) {
   logEvent("heard", { who: loud.id, kind: loud.kind });
   emit("sfx", { name: "heard", slot: "big" });                // SPEC-047
   if (loud.kind === "player" && !G.heardHintDone) { G.heardHintDone = true; emit("hint", { kind: "heard", slot: loud.slot }); }
+  return true;                                                // he turns round
 }
 const SLIP_MARK = Object.freeze({ banana: "🍌💫", melon: "🍉💫", ball: "💫", eat: "🧁💗", freeze: "🧊" });   // SPEC-043
 export const SLIP_MARKS = Object.freeze(Object.values(SLIP_MARK));   // every mark of the things that lay him down (draw.js puts them all at the same spot)

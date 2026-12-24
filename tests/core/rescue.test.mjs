@@ -77,7 +77,7 @@ test("a fallen kid with no helper still goes home when the timer runs out", () =
 });
 
 test("practice games keep no timer at all (unchanged)", () => {
-  const g = createGame({ world: "park", n: 1, seed: 3, practice: { step: 2 }, slots: [{ slot: "p1", kind: "player" }], fx: false });
+  const g = createGame({ world: "park", n: 1, seed: 3, practice: 1, slots: [{ slot: "p1", kind: "player" }], fx: false });
   const l = g.littles[0];
   Object.assign(g.big, { x: 1500, y: 900, state: "look", timer: 1e9 });
   Object.assign(l, { state: "down", downTimer: CFG.DOWN_TIME });

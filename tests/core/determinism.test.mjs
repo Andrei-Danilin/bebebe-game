@@ -19,7 +19,7 @@ const DT = CFG.STEP, SECONDS = 120, CHECK = 10, SNAP = 1;
 const RUNS = [
   ["park", 1, 1, 7, "careful"], ["beach", 9, 1, 7, "careful"], ["winter", 18, 1, 7, "careful"], ["park", 1, 2, 7, "careful"],
   ["city", 18, 1, 7, "careful"], ["field", 6, 1, 31, "reckless"], ["school", 12, 2, 5, "careful"], ["city", 5, 1, 9, "reckless"],
-  ["field", 3, 1, 12, "careful"], ["park", 20, 1, 4, "careful"], ["school", 20, 1, 220187, "reckless"], ["field", 7, 1, 21, "careful"], ["school", 7, 1, 21, "reckless"], ["park", 1, 1, 3, "careful", 1], ["park", 1, 1, 3, "careful", 2]
+  ["field", 3, 1, 12, "careful"], ["park", 20, 1, 4, "careful"], ["school", 20, 1, 220187, "reckless"], ["field", 7, 1, 21, "careful"], ["school", 7, 1, 21, "reckless"], ["park", 1, 1, 3, "careful", 1]
 ];
 
 const f2 = v => v.toFixed(2);

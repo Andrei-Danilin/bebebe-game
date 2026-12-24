@@ -28,7 +28,7 @@ test("one snake on levels 5…20 of every world (boss level too), none on 1…4,
     if (n >= S.fromLevel) assert.ok(g.snake && g.snake.state === "hidden" && g.snake.uses === 0, `${w} ${n}`);
     else assert.equal(g.snake, null, `${w} ${n}`);
   }
-  for (const step of [1, 2, 3, 4]) assert.equal(game("park", 8, { practice: step, fx: false }).snake, null, `practice ${step}`);
+  assert.equal(game("park", 8, { practice: 1, fx: false }).snake, null);
 });
 
 // what is wrong with the place of the snake of game `a` (the same level of another game seed is `b`)

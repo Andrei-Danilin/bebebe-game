@@ -4,7 +4,7 @@
 // across puddles while Dad is within the splash's hearing (fx.quiet). Core module.
 import { CELL, CFG } from "../config.js";
 import { emit, logEvent } from "../events.js";
-import { isRunning } from "../hearing.js";
+import { isRunning } from "../world.js";
 import { G } from "../active.js";
 import { NO_HOOKS } from "./kit.js";
 

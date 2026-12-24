@@ -3,9 +3,8 @@
 // loops that came or went. The one-shot sounds are `sfx` effect events (events.js emit). Core module.
 import { CELL, CFG } from "./config.js";
 import { dist } from "./util.js";
-import { isRunning } from "./hearing.js";
 import { helps } from "./rules.js";
-import { inDanger } from "./world.js";
+import { inDanger, isRunning } from "./world.js";
 import { G } from "./active.js";
 
 /** the loop sounds, in the order wantedLoops lists them */

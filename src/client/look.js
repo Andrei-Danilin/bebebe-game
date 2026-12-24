@@ -55,6 +55,22 @@ export const LOOK = {
     dots: { star: 3.5, item: 3, downed: 4.5, bot: 3.6, big: 5, hero: 4.5, snake: 4.2 },   // SPEC-118: snake — her place, a yellow dot (snakeFill) a bit larger than an item, with a green ring (snakeRing)
     snakeFill: "#fde047", snakeRing: "#15803d", ringW: 1.5, frame: 0.6, frameW: 1, frameShade: 0.25, frameShadeW: 3, border: 0.35, borderW: 1, radius: 8 },
   ARROW_D: 30,               // CSS px — кружок стрелки у края экрана (диаметр)
+  // SPEC-126: the lesson's target and control cue. steps — a row for each step of the lesson: cue (what it asks to do), ring (the pulsing ring's
+  // radius, cells), arrowH (the arrow's height over the target, cells), item (the target's picture over its ring), under (the arrow is always under
+  // the ring, pointing up; else only when it would lie under the top bar: topBar, desktop px). pulse, period (s) — the ring's beat; outline — the
+  // dark edge round the ring; shape — the arrow in units of its size (the tip at 0, 0), tall — its height; cap, pad — a key cap and the pad's stick
+  // (bigger on a desktop: it is far from the eyes); capGap, capRound, capText(Long), cluster, shiftGap, shiftW, feetGap, feet, kissAt, padSide,
+  // padKiss, padFeet — of a cap's or the stick's size; knob, buttonR — of its radius; stickAt — the finger's place in the stick zone; orbit — of the
+  // stick's radius; hand — the finger's parts [x, y, w, h] in units of its size (the tip at 0, 0, pointing up); bounce — of that size; tip — of the button it points at; slide (s) — a round of the stick; full, gentle —
+  // how far the pad's knob goes
+  LESSON_LOOK: {
+    steps: [{ cue: "move", ring: 0.8, arrowH: 1 }, { cue: "tiptoe", ring: 0.8, arrowH: 1 }, { cue: "move", ring: 0.8, arrowH: 1 }, { ring: 0.8, arrowH: 3.4 },
+      { ring: 0.8, arrowH: 1, item: "item_banana" }, { cue: "kiss", ring: 1.5, arrowH: 5.5, under: true }, {}],
+    color: "#facc15", edge: "#1f2937", pulse: 0.1, period: 1.4, points: 40, ringW: 5, outline: 4, line: 3,
+    arrow: 26, phoneArrow: 22, shape: [[0, 0], [-0.6, -0.7], [-0.25, -0.7], [-0.25, -1.3], [0.25, -1.3], [0.25, -0.7], [0.6, -0.7]], tall: 1.3, topBar: 48,
+    cap: 52, phoneCap: 30, capGap: 0.12, capRound: 0.2, capText: 0.5, capTextLong: 0.34, cluster: 3.5, shiftGap: 0.3, shiftW: 2, feetGap: 0.7, feet: 1.2, kissAt: 1.9,
+    pad: 96, phonePad: 52, padSide: 1.1, padKiss: 0.8, padFeet: 0.9, knob: 0.42, buttonR: 0.8,
+    finger: 44, hand: [[-0.13, 0, 0.26, 0.75], [0.07, 0.36, 0.22, 0.4], [0.26, 0.42, 0.2, 0.4], [-0.13, 0.52, 0.59, 0.48], [-0.36, 0.56, 0.36, 0.24]], item: 34, margin: 16, ghost: 0.6, stickAt: 0.35, orbit: 0.5, bounce: 0.25, tip: 0.15, slide: 1.8, full: 0.55, gentle: 0.22 },
   PHONE_KISS_BTN: 80,        // CSS px — кнопка 💋 на телефоне
   // SPEC-032 (придумал Claude): кнопка 👣 — диаметр phone (CSS px) / desk (px), gap — от 💋, glow* и pulse* — свечение
   TIPTOE_BTN: { phone: 64, desk: 56, gap: 0.1, icon: 0.62, glow: "#facc15", glowW: 0.09, pulseMin: 0.55, pulseAmp: 0.35, pulseSpeed: 4, glowOut: 0.6, emoji: 0.8 },
@@ -307,9 +323,7 @@ export const LOOK = {
       phonePic: 0.6, btnW: 220, thanks: 46, phoneThanks: 30, credits: 24, phoneCredits: 16, creditsGap: 0.5, thanksMin: 20, creditsMin: 14, cupcake: 0.34,
       bubbles: [[255 / 1024, 28 / 765, 177 / 1024, 87 / 765, 270 / 1024, 136 / 765], [785 / 1024, 43 / 765, 155 / 1024, 87 / 765, 867 / 1024, 150 / 765],
         [132 / 1024, 412 / 765, 113 / 1024, 78 / 765, 241 / 1024, 502 / 765], [633 / 1024, 396 / 765, 176 / 1024, 84 / 765, 664 / 1024, 516 / 765]],
-      bubbleIn: [0.92, 0.86], bubbleLines: 3, bubbleLh: 1.15, bubbleScale: 0.75, bubbleInk: "#1b1b1b",
-      // SPEC-033 (придумал Claude): карточка «Как играть» после комикса — кегли (desk / phone), btnGrow — запас ширины «Учимся!» на широкие шрифты (CI ~ ×1.15)
-      card: { title: 52, phoneTitle: 30, line: 26, phoneLine: 18, titleLines: 2, phonePic: 0.58, btnGrow: 1.15 } },
+      bubbleIn: [0.92, 0.86], bubbleLines: 3, bubbleLh: 1.15, bubbleScale: 0.75, bubbleInk: "#1b1b1b" },
     // SPEC-033 / 032 / 074 (придумал Claude): picBig — доля ширины под клетку 1; rules — «Как играть»: share — доля ширины под правила, icon* — значок × кегль, frame* — рамка листа A;
     // rulesBtnMax — самая широкая кнопка «Как играть» верхней строки истории (доля строки)
     story: { rulesBtnMax: 0.44, pic: 0.47, picBig: 0.6, text: 22, phoneText: 18, rule: 17, phoneRule: 15, dot: 6, dotPic: [3.6, 2.8], paper: "#fffdf5", pencil: "#94a3b8", heart: "#f9a8d4", backW: 170,

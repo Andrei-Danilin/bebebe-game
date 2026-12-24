@@ -7,7 +7,7 @@ import { stallDetector, stallExempt } from "../stall/detector.mjs";
 import { withoutRestLimit } from "../stall/restless.mjs";
 
 const DT = CFG.STEP, S = CFG.BALANCE.STALL;
-const fakeGame = (over = {}) => ({ big: { x: 100, y: 100, state: "patrol", stun: 0, blush: 0, slip: 0, pushCd: 0, kind: false, hearTurnT: 0, hearLook: 0, goal: null, lastSeen: null, ...over }, stats: { time: 0 }, tutorialGame: 0, tut: { script: false }, phase: "play" });
+const fakeGame = (over = {}) => ({ big: { x: 100, y: 100, state: "patrol", stun: 0, blush: 0, slip: 0, pushCd: 0, kind: false, hearTurnT: 0, hearLook: 0, goal: null, lastSeen: null, ...over }, stats: { time: 0 }, phase: "play" });
 // feeds the detector with Dad standing at (x, y) for `seconds`, `mutate` changes the game each step; returns the stalls
 function watch(seconds, over = {}, mutate = () => {}) {
   const g = fakeGame(over), d = stallDetector();
@@ -29,8 +29,6 @@ test("detector: every allowed way to stand still is exempt", () => {
     assert.equal(watch(S.TIME + 1, over).length, 0, JSON.stringify(over));
     assert.ok(stallExempt(fakeGame(over)), JSON.stringify(over));
   }
-  const script = fakeGame(); script.tutorialGame = 1; script.tut.script = true;
-  assert.ok(stallExempt(script));
   assert.ok(!stallExempt(fakeGame()));
 });
 

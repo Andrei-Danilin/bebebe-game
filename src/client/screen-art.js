@@ -1,4 +1,4 @@
-// SPEC-048: the pictures of every screen and the wait in a screen change. A screen with a big picture (a story page, the How to play card, a tutorial
+// SPEC-048: the pictures of every screen and the wait in a screen change. A screen with a big picture (a story page, the How to play page, a tutorial
 // sheet, the level card's map and houses, the "New here!" card) lists the pictures it shows (screenArt: `now`) and the ones the next screen will show
 // (`next`); the frame loop asks for both every frame (artPrefetch, so the next screen's pictures are in memory before it opens), and a change to a
 // screen whose pictures are not ready keeps the old screen on the canvas — no frame is drawn, the buttons of the old screen are stale, a key or a pad
@@ -16,7 +16,7 @@ import { SNAKE_TIP, snakeTipDue, tipDue } from "./menus.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
 import { mode, ui } from "./state.js";
-import { sheetAfter, sheetArt, stepArt, tutorial, tutorialPages } from "./tutorial-data.js";
+import { READY_ART, sheetAfter, sheetArt, tutorial } from "./tutorial-data.js";
 import { STORY } from "../story.js";
 
 // The lists below name nothing themselves: the pictures of the card, the tip, the level start and the tutorial come from art.js / tutorial-data.js, the
@@ -26,22 +26,15 @@ import { STORY } from "../story.js";
 const pageArt = pg => (pg && !pg.thanks && pg.art ? [pg.art] : []);
 function sceneArt(sc) {
   const pages = scenePages(sc.id), pg = pages[sc.page] || null, now = pageArt(pg), after = pg && sheetAfter(pg.art);
-  let next = after ? [after] : pageArt(pages[sc.page + 1]);   // the card → sheet a → b → c → the last page (the practice games play between)
-  if (sc.id === "intro") { const p = tutorialPages("intro")[0]; next = [p.art, p.art2]; }   // How it began → the How to play card and page A
+  const next = after ? [after] : pageArt(pages[sc.page + 1]);   // «Картинки»: sheet a → b → c → d
   return { sig: `scene:${sc.id}:${sc.page}`, now, next };
 }
 // the picture of the chapter i if it is open
 const chapterArt = i => { const c = STORY[i]; return c && chapterOpen(c) && STORY_ART[c.id] ? [STORY_ART[c.id]] : []; };
-// the picture of the first step after the running one that has one (the practice game plays on, its picture comes next)
-function nextStepArt() {
-  if (!tutorial) return [];
-  for (let i = tutorial.i + 1; i < tutorial.steps.length; i++) { const a = stepArt(tutorial.steps[i]); if (a) return [a]; }
-  return [];
-}
-// the screens whose list is a small function of their state: the level (the practice game's next picture), the home screen (the first launch's comic comes next), the Character screen (the Album tab, SPEC-076), the online room (SPEC-052: every view — entry, lobby tabs, cards — uses the same eight pictures, and the chosen level's sticker comes next)
+// the screens whose list is a small function of their state: the level (the lesson: the ready page's picture), the home screen (the first launch's comic comes next), the Character screen (the Album tab, SPEC-076), the online room (SPEC-052: every view — entry, lobby tabs, cards — uses the same eight pictures, and the chosen level's sticker comes next)
 const SIMPLE_ART = {
   lose: () => ({ sig: "lose", now: LOSE_ART, next: [...cardArt(G.world), ...levelArt(G.world), mapBgArt(G.world)] }),   // SPEC-110: Try again opens the level, Map the map
-  play: () => ({ sig: "play", now: [], next: G.tutorialGame ? nextStepArt() : [] }),
+  play: () => ({ sig: "play", now: [], next: G.tutorialGame && tutorial ? [READY_ART] : [] }),
   home: () => ({ sig: "home", now: [], next: ui.introDue ? ["story_start"] : [] }),
   online: () => ({ sig: "online", now: ONLINE_ART, next: levelFindArt(chosen().world, chosen().n) }),   // SPEC-076: the sticker of the level the room has chosen (the chip's slot) — no screen change when the owner picks another
   shop: () => (ui.shopTab === "album" ? { sig: "shop:album", ...albumArt() } : { sig: "shop", now: ui.shopTab === "progress" ? [SECRETS_ART] : [], next: [...wardrobeArt(), ...albumArt(albumStartPage()).now, ...albumArt(bookPage()).now] })   // (SPEC-078: the accessories the wardrobe shows, and the album page the Album opens on, come a screen ahead; SPEC-089: and the Book of secrets, which the Secrets button of Progress opens on, with its picture)

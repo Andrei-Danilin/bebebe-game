@@ -14,7 +14,8 @@ import { loadLevel } from "./level/load.js";
 import { startKindWalk, updateKindWalk } from "./kindwalk.js";
 import { bossFor } from "./mood.js";
 import { moveEntity } from "./path.js";
-import { applyTutorialMap, practiceOf, stockOf, tutorialSetup, updateTutorial } from "./practice.js";
+import { stockOf, tutorialSetup, updateTutorial } from "./practice.js";
+import { applyTutorialMap } from "./practice-map.js";
 import { updateRain } from "./rain.js";
 import { initSecrets, updateSecrets } from "./secrets.js";
 import { placeSnake, updateSnake } from "./snake.js";
@@ -84,9 +85,8 @@ export function newGame(opts = {}) {
     findSlots: opts.findSlots ?? null,                       // SPEC-076: an online game — the kids who take part in finds and the ids each owns (slot name → ids; the Room and the client's view game say); a find is placed per kid
     ownedFinds: opts.finds ?? [],                            // SPEC-076: the sticker ids the device already has (the client says; the core never reads the save) — a find it owns is not placed again
     trick: null,                                             // SPEC-042: the world's trick — { name, pieces, meta, st, fx, t } (tricks/kit.js), null: none (practice, tutorial)
-    // SPEC-029: тренировка (practice.js): её номер (0 — обычный уровень), сценарий и подсказки, свой запас
-    // SPEC-012: practice — the practice game's option (practiceOf) or null; tutorialGame — its step (0 — a normal level)
-    practice: null, tutorialGame: 0, tut: { script: false, hint: 0, bothDown: 0 }, tutorialInv: stockOf(null),
+    // SPEC-029 / SPEC-126: the practice game, the playable lesson (practice.js): tutorialGame 1 (0 — a normal level), its step and its own stock
+    tutorialGame: 0, tut: /** @type {any} */ ({ step: 0 }), tutorialInv: stockOf(null),
     // SPEC-008: автопилот (autopilot.js): включён ли, стиль, память пути, «стик» этого шага
     autoOn: false, autoStyle: "careful", autoNavs: {}, autoMove: [],
     // SPEC-008 / SPEC-012: игровая случайность этой игры (mulberry32: состояние s, сколько раз тянули)
@@ -116,8 +116,8 @@ function makeLittle(i, s, botIndex) {
   };
 }
 // маленьких в команде (игроки + боты): 5; SPEC-029: в тренировке — игрок и бот (сценарий и спасение нужны хоть одному)
-// p — the practice option (practiceOf) or a step; by default the active game's
-export function teamSize(p = G.practice) { return p ? 1 + Math.max(1, typeof p === "object" ? p.bots : CFG.TUTORIAL.bots) : 5; }
+// practice — by default the active game's
+export function teamSize(practice = G.tutorialGame) { return practice ? 1 + CFG.TUTORIAL.bots : 5; }
 /** @type {() => Input} */
 export const newInput = () => ({ mx: 0, my: 0, kiss: false, kit: false, act: false, tiptoe: false });
 // SPEC-012: the Little One slots of a game — the given ones (players and bots, in their order; at most teamSize()), then
@@ -171,7 +171,7 @@ function buildGame(world, n, slots) {
   G.inputs = {};
   for (const l of G.littles) if (l.kind === "player") G.inputs[l.slot] = newInput();
   if (bs.kind === "player") G.inputs.big = newInput();
-  const maxHp = G.tutorialGame ? G.practice.hearts : difficulty(world, n).hearts;   // SPEC-029: тренировка — свои сердечки
+  const maxHp = G.tutorialGame ? CFG.TUTORIAL.hearts : difficulty(world, n).hearts;   // SPEC-029: тренировка — свои сердечки
   G.big = {
     isBig: true, x: G.spawns.big.x, y: G.spawns.big.y, r: 22, dir: -Math.PI / 2, hp: maxHp, maxHp,
     state: "look", timer: 4, lookSign: 1, lastSeen: null, goal: null, patrolT: 0, prog: { x: 0, y: 0, t: 0, last: -1 },
@@ -198,18 +198,18 @@ function buildGame(world, n, slots) {
   placeFind();                                               // SPEC-076: after the layout and the trick — its own random stream, the game's is untouched
   placeSnake();                                              // SPEC-111: the same, after the sticker (it keeps off its spot)
   initSecrets();                                             // SPEC-077: the joke watchers start from zero (they read the game, never draw its rng)
-  if (G.tutorialGame) tutorialSetup();                       // SPEC-029: тренировка — папа на поляне, сценарий, подсказки, свой запас
+  if (G.tutorialGame) tutorialSetup();                       // SPEC-126: the lesson starts: Dad on the meadow, its own stock, step 1
   hooks.rebuild();
 }
 // SPEC-012: a new game, built: newGame(opts) + buildGame on it (the active game is restored afterwards). opts: world,
-// n, slots (or players — that many player slots p1…), mode, stock, practice (the practice game's number, SPEC-029), rng (a stream
+// n, slots (or players — that many player slots p1…), mode, stock, practice (truthy — the practice game, SPEC-126), rng (a stream
 // to continue) / seed, keep (fields carried over from the client's previous game before the build: its event log, ids,
 // autopilot…). → the game (not made active)
 /** @param {GameOptions} [opts] @returns {Game} */
 export function createGame(opts = {}) {
   const g = newGame(opts);
   if (opts.keep) Object.assign(g, opts.keep);
-  if (opts.practice !== undefined) { g.practice = practiceOf(opts.practice); g.tutorialGame = g.practice ? g.practice.step : 0; }
+  if (opts.practice !== undefined) g.tutorialGame = opts.practice ? 1 : 0;
   const slots = opts.slots || Array.from({ length: opts.players ?? 1 }, (_, i) => ({ slot: slotName(i), kind: "player" }));
   withGame(g, () => { buildGame(g.world, g.level, slots); prepareScratch(); });
   return g;
@@ -305,10 +305,10 @@ export function update(dt) {
   separate();
   checkContacts();
   updateDowned(dt);
-  if (G.tutorialGame) {                                     // SPEC-029: оба лежат — встают; подсказки по шагам
-    const h0 = G.tut.hint;
+  if (G.tutorialGame) {                                     // SPEC-126: the lesson's step; a new one tells the client
+    const before = G.tut.step;
     updateTutorial(dt);
-    if (G.tut.hint !== h0) emit("hint", { kind: "practice", slot: G.littles[0].slot, step: G.tut.hint });
+    if (G.tut.step !== before) emit("hint", { kind: "practice", slot: G.littles[0].slot, step: G.tut.step, done: G.tut.done[before - 1] });   // done: the finished step's action worked
   }
   if (!winDecided()) { updateDanger(dt); updateResting(dt); }   // SPEC-067: once the win is decided (hug's end, kind walk, rain wait) the clock stops: no throw-out of Dad's house, no way home, no rest timer
   updateItems(dt);

@@ -10,7 +10,7 @@ import { mode, ui } from "../state.js";
 import { camHero, camRect, toScreen } from "../three/camera.js";
 import { coneBuf } from "../three/sync.js";
 import { THEMES } from "../three/themes.js";
-import { circle, drawHeart, fillStroke } from "./draw.js";
+import { circle, drawHeart, drawStar, fillStroke } from "./draw.js";
 import { circleOn, rrOn } from "./canvas.js";
 import { blitPicture } from "./picture.js";
 import { label } from "./text.js";
@@ -180,11 +180,22 @@ export function drawMinimap(t) {
 // стрелки у края экрана: Большой (красная) и упавшие друзья (зелёная с ❗), если их не видно —
 // за краем экрана или под мини-картой, кружками команды, верхней полосой; на линии герой → цель,
 // в стороне от мини-карты, табличек HUD и кнопок (от идеального места идём по краю в обе стороны)
-export function drawEdgeArrows() {
+// a point of the screen that is on it and under none of `hidden`
+export const inView = (p, hidden) => p.x >= 0 && p.x <= UW && p.y >= 0 && p.y <= UH && !hidden.some(b => p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h);
+// what gets an arrow without being asked for: the Big One and a fallen friend
+const dangers = hero => [...(G.big.inside ? [] : [{ kind: "big", o: G.big }]), ...G.littles.filter(l => l !== hero && l.state === "down").map(o => ({ kind: "downed", o }))];
+// an arrow's colour and the sign on its disc, by kind
+const ARROW_KIND = Object.freeze({
+  big: { color: () => "#ef4444", sign: (x, y, r) => drawHeart(x, y - r * 0.45, r * 0.95, "#fff", false) },
+  downed: { color: () => "#22c55e", sign: (x, y, r) => label("❗", x, y + 1, r * 1.1, "#fff") },
+  lesson: { color: () => LOOK.LESSON_LOOK.color, sign: (x, y, r) => drawStar(x, y, r * 0.7, false) }
+});
+// the arrows at the edge: the dangers, or — SPEC-126 — the lesson's own target: with what else hides it
+export function drawEdgeArrows(more = null, occluded = null) {
   const hero = camHero();
   if (!hero || mode !== "play") return;
   const R = cpx(LOOK.ARROW_D / 2), E = R * 1.55;                      // E — с кончиком стрелки
-  const hs = toScreen(hero.x, hero.y), hidden = phoneOccluders();
+  const hs = toScreen(hero.x, hero.y), hidden = occluded ?? phoneOccluders();
   const x0 = E + 2, x1 = UW - E - 2, y0 = E + 2, y1 = UH - E - 2, Wd = x1 - x0, Ht = y1 - y0, per = 2 * (Wd + Ht);
   const blocks = [minimapRect(), ...ui.buttons, ...ui.hudRects];
   const free = (x, y) => {
@@ -199,11 +210,10 @@ export function drawEdgeArrows() {
     if (s < Wd) { px = x0 + s; py = y0; } else if (s < Wd + Ht) { px = x1; py = y0 + s - Wd; }
     else if (s < 2 * Wd + Ht) { px = x1 - (s - Wd - Ht); py = y1; } else { px = x0; py = y1 - (s - 2 * Wd - Ht); }
   };
-  const targets = [...(G.big.inside ? [] : [{ kind: "big", o: G.big }]), ...G.littles.filter(l => l !== hero && l.state === "down").map(o => ({ kind: "downed", o }))];
+  const targets = more ?? dangers(hero);
   for (const { kind, o } of targets) {
     const ts = toScreen(o.x, o.y);
-    const onScreen = ts.x >= 0 && ts.x <= UW && ts.y >= 0 && ts.y <= UH;
-    if (onScreen && !hidden.some(b => ts.x > b.x && ts.x < b.x + b.w && ts.y > b.y && ts.y < b.y + b.h)) continue;
+    if (inView(ts, hidden)) continue;
     const a = Math.atan2(ts.y - hs.y, ts.x - hs.x), dx = Math.cos(a), dy = Math.sin(a);
     let k = Infinity;
     if (dx > 1e-6) k = Math.min(k, (x1 - hs.x) / dx); else if (dx < -1e-6) k = Math.min(k, (x0 - hs.x) / dx);
@@ -218,12 +228,12 @@ export function drawEdgeArrows() {
         at(s0 - d); if (free(px, py)) { fx = px; fy = py; break; }
       }
     }
-    const col = kind === "big" ? "#ef4444" : "#22c55e";
+    const col = ARROW_KIND[kind].color();
     ctx.save(); ctx.translate(fx, fy); ctx.rotate(a);
     ctx.beginPath(); ctx.moveTo(E, 0); ctx.lineTo(R * 0.75, -R * 0.55); ctx.lineTo(R * 0.75, R * 0.55); ctx.closePath(); fillStroke(col, 2.5, "#fff");
     ctx.restore();
     circle(fx, fy, R); fillStroke(col, 3, "#fff");
-    if (kind === "big") drawHeart(fx, fy - R * 0.45, R * 0.95, "#fff", false); else label("❗", fx, fy + 1, R * 1.1, "#fff");
+    ARROW_KIND[kind].sign(fx, fy, R);
     ui.edgeArrows.push({ kind, x: fx, y: fy, angle: a, r: E });
   }
 }

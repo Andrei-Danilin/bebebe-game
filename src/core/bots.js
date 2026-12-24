@@ -9,6 +9,7 @@ import { trickHideSpot, trickKidCost, trickQuiet } from "./tricks/query.js";
 import { bigCanPush, canSee, inCone } from "./vision.js";
 import { launcherGoal } from "./worlditems.js";
 import { canAct, inDanger, inDangerXY, moveSolidAt } from "./world.js";
+import { botBaits, botMayHug } from "./practice.js";
 import { G } from "./active.js";
 
 function fleePoint(b) {
@@ -63,15 +64,15 @@ export function updateBots(dt) {
       b.task = "leave";
       const ex = nearestExit(b);
       moved = steerTo(b, ex.x, ex.y, speed, dt, false);
-    } else if (G.big.slip > 0 && !rescueTarget.has(b) && dist(b, G.big) < 320) {   // Большой упал — бежим обнимать!
+    } else if (G.big.slip > 0 && botMayHug() && !rescueTarget.has(b) && dist(b, G.big) < 320) {   // Большой упал — бежим обнимать!
       b.task = "attack";
       moved = steerTo(b, G.big.x, G.big.y, speed, dt, false);
     } else if (rescueTarget.has(b) && !(seen && dist(b, G.big) < 90) && !wide && !wideDanger(rescueTarget.get(b), b)) {
       const d = rescueTarget.get(b);
       b.task = "rescue";
       if (dist(b, d) > b.r + d.r + 4) moved = steerTo(b, d.x, d.y, speed, dt, false);
-    } else if (G.tutorialGame === 1 && G.tut.script && b === G.littles[1]) {   // SPEC-029: сценарий — бежит прямо на папу спереди (спасать — важнее)
-      b.task = "script";
+    } else if (botBaits(b)) {   // SPEC-126: the friend of the rescue step runs straight at Dad (rescuing comes first)
+      b.task = "bait";
       moved = steerTo(b, G.big.x, G.big.y, speed, dt, false);
     } else {
       if ((seen || wide) && b.fleeT <= 0) { b.fleeT = 1.0; b.fleeGoal = null; }
@@ -82,8 +83,8 @@ export function updateBots(dt) {
         if (!b.fleeGoal || b.fleeRe <= 0 || dist(b, b.fleeGoal) < 15) { b.fleeGoal = fleePoint(b); b.fleeRe = 0.5; }
         moved = steerTo(b, b.fleeGoal.x, b.fleeGoal.y, speed, dt, false);
       } else {
-        // SPEC-029: в тренировке 1 бот сам не обнимает (это делает игрок): убегает и ждёт рядом, как обычно, но не нападает
-        if (!G.attackToken && G.botAttackCd <= 0 && b.lurkT <= 0 && free.has(b) && G.tutorialGame !== 1) { G.attackToken = b; b.tokenT = 8; }
+        // SPEC-126: in the lesson the bot does not hug before the last step (that is the player's part)
+        if (!G.attackToken && G.botAttackCd <= 0 && b.lurkT <= 0 && free.has(b) && botMayHug()) { G.attackToken = b; b.tokenT = 8; }
         const back = G.big.dir + Math.PI;
         const kick = G.attackToken !== b ? launcherGoal(b, true) : null;   // SPEC-043: a football / plane / snowball lies near and Dad is in line: run through it at him
         if (kick) {

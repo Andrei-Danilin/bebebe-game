@@ -98,12 +98,13 @@ export const STORY = [
 export const RULE_ICONS = ["❤", "👀", "🤝", "⏱", "🏠", "🍌", "👣"];
 // SPEC-022: заставки истории: комикс в начале, босс каждого мира из BOSSES, первый уровень бонусного мира, конец
 export const SCENE_IDS = Object.freeze(["intro", ...Object.keys(BOSSES).map(w => "boss_" + w), ...BONUS_WORLDS.map(w => "bonus_" + w), "ending"]);
-// SPEC-029: страницы обучения — тоже заставки (тот же экран), но не глава истории и не отмечаются в progress.seen по отдельности;
+// SPEC-029: картинки обучения и страница после урока — тоже заставки (тот же экран), но не глава истории и не отмечаются в progress.seen по отдельности;
 // в seen — одно «tutorial»: обучение закончили или пропустили
-export const TUTORIAL_SCENES = Object.freeze(["tutorial_intro", "tutorial_a", "tutorial_b", "tutorial_c", "tutorial_d", "tutorial_pics", "tutorial_ready"]);   // SPEC-032: tutorial_pics — «Картинки» (A1…D4); SPEC-033: tutorial_intro — карточка «Как играть» после комикса (последняя — tutorial_ready)
+export const TUTORIAL_SCENES = Object.freeze(["tutorial_pics", "tutorial_ready"]);   // SPEC-032: tutorial_pics — «Картинки» (A1…D4); SPEC-126: tutorial_ready — the page after the lesson (the last one)
 // SPEC-042: trick_<world> — the "New here!" card of that world has been shown
 const TRICK_SEEN_IDS = Object.freeze(WORLDS.map(w => "trick_" + w));
 // SPEC-049: seen.tutorialPending — the first-launch tutorial was left before its end: the step it stopped at (one of TUTORIAL_STOPS, a string) — absent when there is none. Stops are only ever added (a save with a stop this build does not know loads without one).
+// Since SPEC-126 only game1 is written; the others are read from older saves — never remove one.
 // The one `seen` entry that is not a boolean; the next launch asks "Shall we finish learning how to play?" once (tutorial.js)
 export const TUTORIAL_STOPS = Object.freeze(["intro", "a", "game1", "b", "c", "d", "game2"]);
 // SPEC-111: snake — the banana snake's tip card (the comic before the first level 5 a player starts) has been shown; a field added, SAVE_VERSION stays

@@ -5,7 +5,7 @@
 // quietRange cells and is not already chasing (fx.quiet). Core module.
 import { CELL, CFG, H, W } from "../config.js";
 import { emit } from "../events.js";
-import { isRunning } from "../hearing.js";
+import { isRunning } from "../world.js";
 import { inCone } from "../vision.js";
 import { inSafe, los, seeSolidAt } from "../world.js";
 import { G } from "../active.js";

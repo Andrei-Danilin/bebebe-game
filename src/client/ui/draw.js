@@ -414,12 +414,16 @@ export function toggleFullscreen() {
 }
 
 // джойстики: основание и шарик под пальцем
+// a touch stick's base, radius r (the picture, else a ring); the caller sets the opacity
+export function stickBase(x, y, r) {
+  if (!drawArtFit("phone_stick_base", x, y, r * 2.1)) { circle(x, y, r); fillStroke("#fff", 3); }
+}
 export function drawSticks() {
   const SR = stickR();
   const P = LOOK.PAPER, base = art("phone_stick_base"), knob = art("phone_stick_knob");   // SPEC-020: джойстик 25_phone_controls
   for (const st of activeSticks()) {   // SPEC-038: only the newest finger of each player is drawn
     ctx.globalAlpha = base ? P.stickBase : 0.35;
-    if (!drawArtFit("phone_stick_base", st.ox, st.oy, SR * 2.1)) { circle(st.ox, st.oy, SR); fillStroke("#fff", 3); }
+    stickBase(st.ox, st.oy, SR);
     ui.stickMarks.push({ x: st.ox, y: st.oy, R: SR });
     ctx.globalAlpha = knob ? 0.95 : 0.7;
     const dx = st.x - st.ox, dy = st.y - st.oy, d = Math.hypot(dx, dy), k = d > SR ? SR / d : 1, kx = st.ox + dx * k, ky = st.oy + dy * k;

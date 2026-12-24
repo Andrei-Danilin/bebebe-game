@@ -12,6 +12,13 @@ import { CSS_W, PHONE, UW, wrap } from "./screen.js";
 export const sticks = new Map();
 export const chipName = l => G.players === 1 ? L().me : String(l.id + 1);   // короткая метка игрока в кружке HUD
 const STICK_R = 55;
+// SPEC-019: на цыпочках с клавиатуры: один игрок — любой Shift (в подсказке — левый: правый Shift в Windows — залипание);
+// двое — игрок 1 левый Shift, игрок 2 «/» (клавиша слева от правого Shift; на русской раскладке «.»). Не Ctrl: с ним клавиши
+// игрока 1 — сочетания браузера (Ctrl+W закрывает вкладку). Правый Shift остаётся спасалкой игрока 2.
+export const TIPTOE_KEYS = Object.freeze([["ShiftLeft", "ShiftRight"], ["ShiftLeft"], ["Slash"]]);
+// the move keys when one player plays: WASD and the arrows (two players: KEYS_TWO of input.js)
+export const KEYS_ONE = Object.freeze({ up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] });
+export const KISS_KEY = "KeyE";   // the kiss key of player 1 (one player: Space too)
 // радиус джойстика в UI px: на телефоне — PHONE_STICK_R в CSS px (под палец), иначе STICK_R
 export const stickR = () => PHONE ? LOOK.PHONE_STICK_R * UW / CSS_W : STICK_R;
 // SPEC-038: a player's stick is a stack of his pointers (the Map keeps them in the order they landed): the newest finger

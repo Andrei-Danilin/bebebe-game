@@ -134,7 +134,7 @@
       },
       "src/client/ui/hud.js": {
         "drawBellHud": 14,
-        "drawHUD": 39
+        "drawHUD": 37
       },
       "src/client/ui/map.js": {
         "drawToast": 13,
@@ -142,7 +142,7 @@
         "paintMapPage": 23
       },
       "src/client/ui/minimap.js": {
-        "drawEdgeArrows": 23,
+        "drawEdgeArrows": 20,
         "paintMapBase": 21
       },
       "src/client/ui/online-slots.js": {
@@ -155,7 +155,7 @@
         "nameLayout": 21
       },
       "src/client/ui/phone.js": {
-        "drawHUDPhone": 33
+        "drawHUDPhone": 32
       },
       "src/client/ui/screens.js": {
         "drawFrame": 14,
@@ -166,9 +166,8 @@
         "paintCircle": 34
       },
       "src/client/ui/story.js": {
-        "drawIntroCard": 25,
         "drawRulesPage": 22,
-        "drawScene": 28,
+        "drawScene": 22,
         "drawStory": 42
       },
       "src/core/autopilot.js": {
@@ -176,10 +175,10 @@
         "autoGoalCareful": 28
       },
       "src/core/big.js": {
-        "updateBig": 45
+        "updateBig": 41
       },
       "src/core/bots.js": {
-        "updateBots": 59
+        "updateBots": 58
       },
       "src/core/game.js": {
         "buildGame": 14,
@@ -190,7 +189,7 @@
       },
       "src/core/hearing.js": {
         "bigMark": 15,
-        "hearNoise": 16
+        "hearNoise": 15
       },
       "src/core/level/build.js": {
         "applyWorld": 14,
@@ -213,8 +212,7 @@
         "steerPoint": 14
       },
       "src/core/practice.js": {
-        "stockOf": 13,
-        "updateTutorial": 19
+        "stockOf": 13
       },
       "src/core/progress-rules.js": {
         "badProgressFields": 21,
@@ -225,11 +223,10 @@
         "walkDistances": 21
       },
       "src/core/rules.js": {
-        "checkContacts": 17,
+        "checkContacts": 15,
         "hug": 14,
-        "spawnItem": 15,
         "starSpotOk": 13,
-        "updateItems": 19
+        "updateItems": 17
       },
       "src/core/snapshot.js": {
         "encodeTrick": 20
@@ -397,7 +394,6 @@
         "fitProblems": 14
       },
       "tests/tutorial.spec.js": {
-        "cardFitCases": 21,
         "rulesLayout": 19,
         "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 14
       },
@@ -497,7 +493,6 @@
         "fitProblems": 6
       },
       "tests/tutorial.spec.js": {
-        "cardFitCases": 5,
         "test(\"the tutorial resume card fits the phones 667×375 and 640×360 in every language (fonts ×1 and ×1.15)\")": 5,
         "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 5
       }
@@ -543,7 +538,7 @@
         "drawHUDPhone": 74
       },
       "src/core/big.js": {
-        "updateBig": 81
+        "updateBig": 75
       },
       "src/core/bots.js": {
         "updateBots": 78
@@ -792,10 +787,6 @@
       "src/client/three/tricks3d.js": {
         "buildTrick3D > T.pieces.forEach #3": 6
       },
-      "src/client/tutorial-data.js": {
-        "stepArt": 2,
-        "tutorialHintText": 2
-      },
       "src/client/ui/artdraw.js": {
         "drawArt9": 4
       },
@@ -840,8 +831,7 @@
       },
       "src/client/ui/story.js": {
         "chapterTitle": 1,
-        "drawIntroCard": 1,
-        "drawScene": 3,
+        "drawScene": 2,
         "drawStory": 2,
         "drawStory > colourOf": 1
       },
@@ -869,7 +859,6 @@
         "pickupSound": 1
       },
       "src/core/rules.js": {
-        "spawnItem": 3,
         "updateItems": 1
       },
       "src/core/tricks/bell.js": {
@@ -1075,7 +1064,7 @@
         "drawHome": 32
       },
       "src/client/ui/hud.js": {
-        "drawHUD": 50,
+        "drawHUD": 47,
         "placePhoneBanner": 19
       },
       "src/client/ui/map.js": {
@@ -1083,7 +1072,7 @@
         "paintMapPage": 41
       },
       "src/client/ui/minimap.js": {
-        "drawEdgeArrows": 40,
+        "drawEdgeArrows": 32,
         "paintMapBase": 21
       },
       "src/client/ui/online-slots.js": {
@@ -1095,7 +1084,7 @@
         "nameLayout": 30
       },
       "src/client/ui/phone.js": {
-        "drawHUDPhone": 35
+        "drawHUDPhone": 33
       },
       "src/client/ui/screens.js": {
         "drawFrame": 17,
@@ -1106,9 +1095,8 @@
         "paintCircle": 43
       },
       "src/client/ui/story.js": {
-        "drawIntroCard": 28,
         "drawRulesPage": 20,
-        "drawScene": 30,
+        "drawScene": 23,
         "drawStory": 44
       },
       "src/core/autopilot.js": {
@@ -1116,10 +1104,10 @@
         "autoGoalCareful": 24
       },
       "src/core/big.js": {
-        "updateBig": 59
+        "updateBig": 53
       },
       "src/core/bots.js": {
-        "updateBots": 92
+        "updateBots": 91
       },
       "src/core/game.js": {
         "update": 29
@@ -1128,7 +1116,7 @@
         "findPath": 35
       },
       "src/core/hearing.js": {
-        "hearNoise": 18
+        "hearNoise": 17
       },
       "src/core/level/build.js": {
         "layoutLevel": 19
@@ -1149,9 +1137,8 @@
       "src/core/path.js": {
         "steerPoint": 20
       },
-      "src/core/practice.js": {
-        "tutorialLevelGen": 17,
-        "updateTutorial": 21
+      "src/core/practice-map.js": {
+        "tutorialLevelGen": 17
       },
       "src/core/progress-rules.js": {
         "badProgressFields": 18,
@@ -1163,8 +1150,7 @@
       "src/core/rules.js": {
         "checkContacts": 17,
         "hug": 16,
-        "spawnItem": 16,
-        "updateItems": 34
+        "updateItems": 25
       },
       "src/core/snapshot.js": {
         "encodeTrick": 16
@@ -1329,8 +1315,6 @@
         "fitProblems": 44
       },
       "tests/tutorial.spec.js": {
-        "cardFitCases": 43,
-        "hintBanner": 18,
         "rulesLayout": 31,
         "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 18
       },
@@ -1366,8 +1350,8 @@
   "duplication": {
     "online/src": 0,
     "scripts": 0.15,
-    "src": 0.43,
-    "tests": 4.03
+    "src": 0.42,
+    "tests": 4.02
   },
   "version": 1
 }

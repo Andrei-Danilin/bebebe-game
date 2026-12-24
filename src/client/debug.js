@@ -7,14 +7,15 @@ import { BONUS_WORLDS, BOSSES, CELL, CFG, COLS, GLOVES, KISSES, levelsPerWorld, 
 import { bigBoost, bigSpeeds, difficulty } from "../core/difficulty.js";
 import { ledger, progress, setProgress } from "../core/economy.js";
 import { readInputs, simRun } from "../core/game.js";
-import { bigMark, isRunning } from "../core/hearing.js";
+import { bigMark } from "../core/hearing.js";
+import { isRunning } from "../core/world.js";
 import { generateLevel } from "../core/level/build.js";
 import { levelType } from "../core/level/generate.js";
 import { clearLevelCache } from "../core/level/load.js";
 import { levelReport } from "../core/level/report.js";
 import { bigMood, bossFor } from "../core/mood.js";
 import { bigCalm } from "../core/vision.js";
-import { tutorialMapRect } from "../core/practice.js";
+import { tutorialMapRect } from "../core/practice-map.js";
 import { bonusUnlocked, fastTarget, loadProgress, worldComplete } from "../core/progress-rules.js";
 import { spawnItem, spawnStar } from "../core/rules.js";
 import { clamp, setStrictRng, strictRng } from "../core/util.js";
@@ -74,7 +75,7 @@ import { camera, LITTLE_SCALE } from "./three/setup.js";
 import { THEMES } from "./three/themes.js";
 import { askTutorialResume } from "./resume.js";
 import { openFirstTutorial, openPictures, openPractice, openTutorial, tutorialSkip } from "./tutorial.js";
-import { FIRST_STEPS, firstTutorial, tutorial, TUTORIAL_STEPS, tutorialArtNames, tutorialPages, tutorialStep } from "./tutorial-data.js";
+import { firstTutorial, tutorial, TUTORIAL_STEPS, tutorialArtNames, tutorialPages, tutorialStep, LESSON_STEP } from "./tutorial-data.js";
 import { shopCards } from "./ui/character/items.js";
 import { clothesCount } from "./ui/character/progress.js";
 import { backInfo } from "./back.js";
@@ -123,7 +124,7 @@ function secretFire(id, slot) {
 // SPEC-023: в sim ничего не рисуется — состояние, которое заполняют drawUI / 3D, устарело или пусто. Чтение бросает
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
 const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
-  "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "snakeMeshes", "dadPose", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
+  "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "snakeMeshes", "dadPose", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "lessonMarks", "downDrawn", "stickMarks",
   "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "settingsInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "extra3D", "extrasSheet", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
   "portraitHeadroom", "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
@@ -182,10 +183,10 @@ export function installDebug() {
     RULE_ICONS, STORY, openStory, get storyInfo() { return ui.storyInfo && { ...ui.storyInfo }; },
     // SPEC-022: заставки (scene — логика: { id, page, pages } или null; sceneInfo — нарисованное в этом кадре), боссы уровней
     SCENE_IDS, openScene, sceneNext, sceneSkip, scenePages, bigMood,
-    // SPEC-029: обучение — шаги, идёт ли ({ step, page — страница листа, game — 1 / 2 в тренировке, иначе 0, back } или null), начать
-    // (back «map» / «story», с шага from), пропустить; firstTutorial(p) — откроется ли само после комикса (чистая)
-    TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s.startsWith("game") ? Number(s.slice(4)) : 0, hint: G.tutorialGame ? G.tut.hint : 0, back: tutorial.back }; },
-    FIRST_STEPS, openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032: «Картинки» и «Тренировка» на «Как играть»
+    // SPEC-029: обучение — шаги, идёт ли ({ step, page — страница листа, game — 1 в уроке, иначе 0, hint — шаг урока 1…7, back } или null), начать
+    // (back «map» / «story», с шага from — только тесты и live-smoke), пропустить; firstTutorial(p) — откроется ли само после комикса (чистая)
+    TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s === LESSON_STEP ? 1 : 0, hint: G.tutorialGame ? G.tut.step : 0, back: tutorial.back }; },
+    openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032: «Картинки» и «Тренировка» на «Как играть»
     // SPEC-029: клетки поляны тренировок { x, y, w, h }; подпись времени в HUD; подсказка тренировки этого кадра (плашка) или null
     get tutorialMapRect() { return tutorialMapRect(); }, timerText, get tutorialHint() { return ui.tutorialHintRect && { ...ui.tutorialHintRect, rows: [...ui.tutorialHintRect.rows] }; }, winTitle, get pushWaves() { return ui.waves.map(w => ({ ...w })); }, get scene() { return ui.storyScene && { id: ui.storyScene.id, page: ui.storyScene.page, pages: scenePageCount() }; },
     get bigTag() { return ui.bigTag && { ...ui.bigTag, blocks: ui.bigTag.blocks.map(b => ({ ...b })) }; }, get sceneInfo() { return ui.sceneInfo && { ...ui.sceneInfo }; }, drawNow() { drawUI(ui.T); }, bossFor,   // SPEC-031: drawNow — нарисовать слой интерфейса сейчас (тест раскладки рисует много экранов за один evaluate)
@@ -304,7 +305,7 @@ export function installDebug() {
     get bubbleTextOff() { return ui.bubbleTextOff; }, set bubbleTextOff(v) { ui.bubbleTextOff = !!v; }, storyPx,
     get textOverflows() { return ui.textOverflows.map(q => ({ ...q })); }, get rotateShown() { return ui.rotateShown; }, get bannerRect() { return ui.bannerRect && { ...ui.bannerRect }; },
     get minimap() { return ui.mmShown ? { x: mmState.x, y: mmState.y, w: mmState.w, h: mmState.h, alpha: mmState.alpha, baseDraws: mmDraws, paints: mmPaints, markers: mmState.markers.slice(0, mmCount).map(m => ({ ...m })) } : null; },
-    get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get cards() { return ui.cards.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
+    get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get lessonMarks() { return ui.lessonMarks && structuredClone(ui.lessonMarks); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get cards() { return ui.cards.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
     get sticks() { return [...sticks].map(([id, s]) => ({ id, ...s })); },
     // слой интерфейса: размер в UI px, размер холста в CSS px, scale = CSS px на UI px (SPEC-005)
     get fitCount() { return fitCount; }, rotateWall, get updateReady() { return updateReady(); }, get updateChecks() { return updateChecks(); }, get appUpdateNow() { return appUpdateNow(); }, setAppUpdateNow, get appUpdateHome() { return appUpdateHome(); }, setAppUpdateHome, get appUpdateWaiting() { return appUpdateWaiting(); }, setAppUpdateWaiting,   // SPEC-061: the app's Update now state (phase and percent, app-update.js; appUpdateWaiting = the home note's bundle waits); how many times fit() rebuilt the canvases; the "turn your device" test

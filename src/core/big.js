@@ -11,6 +11,7 @@ import { bigStepItem, slideStep } from "./worlditems.js";
 import { canSee, isPrey } from "./vision.js";
 import { G } from "./active.js";
 import { emit } from "./events.js";
+import { dadPose } from "./practice.js";
 
 // SPEC-012: a Big One a player moves (G.inputs.big): his timers run, he walks where the stick points at his chase speed
 // (not while stunned, slipping or red); no AI — no seeing, chasing, hearing or patrol (the push and button rules: SPEC-015)
@@ -75,6 +76,20 @@ function blushStep(dt) {
   G.big.dir = Math.atan2(th.y - G.big.y, th.x - G.big.x); G.big.path = [];
   return true;
 }
+// standing: turns to the feet he heard (на топот), then looks there without spinning. → false: nothing was heard, the caller turns him
+function turnToNoise(dt) {
+  if (G.big.hearTurnT > 0) { G.big.hearTurnT -= dt; G.big.dir = turnToward(G.big.dir, G.big.hearFace, G.big.hearRate * dt); return true; }
+  if (G.big.hearLook <= 0) return false;
+  G.big.hearLook = Math.max(0, G.big.hearLook - dt);
+  return true;
+}
+// SPEC-126: Dad stands: he notices nothing he sees, turns round to feet he hears and back to his place; bait — the friend he pushes when close
+function lessonStand({ face, bait }, dt) {
+  G.big.state = "look";
+  if (hearNoise(dt)) G.tut.heard++;
+  if (!turnToNoise(dt) && face !== null) G.big.dir = turnToward(G.big.dir, face, CFG.TUTORIAL.turnRate * dt);
+  if (bait?.state === "ok" && dist(G.big, bait) < G.big.r + bait.r + CFG.TUTORIAL.baitPushPad) pushHit(bait);
+}
 export function updateBig(dt) {
   G.big.flash = Math.max(0, G.big.flash - dt);
   G.big.hugCd = Math.max(0, G.big.hugCd - dt);
@@ -92,12 +107,8 @@ export function updateBig(dt) {
     return;
   }
 
-  if (G.tutorialGame === 1 && G.tut.script) {                // SPEC-029: сценарий тренировки 1 — стоит, поворачивается к боту и толкает его
-    const b = G.littles[1];
-    G.big.dir = turnToward(G.big.dir, Math.atan2(b.y - G.big.y, b.x - G.big.x), CFG.TUTORIAL.scriptTurn * dt);
-    if (b.state === "ok" && dist(G.big, b) < G.big.r + b.r + CFG.TUTORIAL.scriptPushPad) pushHit(b);
-    return;
-  }
+  const pose = dadPose();
+  if (pose) { lessonStand(pose, dt); return; }                // SPEC-126: a step of the lesson where Dad stands
   if (bigStepItem(dt)) return;                                // SPEC-043: the plane look and the walk to a cupcake (above the trick: he never chases then)
   if (bigStepTrick(dt)) return;                               // SPEC-042: the world trick may take his step (the school bell holds him)
   const speed = bigSpeeds();
@@ -134,9 +145,7 @@ export function updateBig(dt) {
     return;
   }
   if (G.big.state === "look") {
-    if (G.big.hearTurnT > 0) { G.big.hearTurnT -= dt; G.big.dir = turnToward(G.big.dir, G.big.hearFace, G.big.hearRate * dt); }   // на топот
-    else if (G.big.hearLook > 0) G.big.hearLook = Math.max(0, G.big.hearLook - dt);   // смотрит туда, не крутится
-    else G.big.dir += G.big.lookSign * 1.7 * dt;
+    if (!turnToNoise(dt)) G.big.dir += G.big.lookSign * 1.7 * dt;
     G.big.timer -= dt;
     if (G.big.timer <= 0) { G.big.state = "patrol"; G.big.goal = newGoal(); G.big.path = []; G.big.repath = 0; G.big.patrolT = 10; }
     return;

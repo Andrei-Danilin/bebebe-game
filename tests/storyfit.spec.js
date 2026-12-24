@@ -62,7 +62,7 @@ function storyFitCases([langs, scales, deskMin]) {
       }
     }
     setSave(false);
-    for (const id of [...b.SCENE_IDS, "tutorial_intro", "tutorial_a", "tutorial_b", "tutorial_c", "tutorial_d", "tutorial_ready"]) {
+    for (const id of [...b.SCENE_IDS, "tutorial_pics", "tutorial_ready"]) {
       const n = b.scenePages(id).length;
       for (let p = 0; p < n; p++) {
         b.resetMenus(); b.openScene(id, null, { mark: false });
@@ -165,7 +165,7 @@ test("SPEC-031: the picture gives way step by step (phone 640×360), never below
     const page = await ctx.newPage();
     const errors = await openGame(page, { query: "?phone=1" });
     await page.waitForFunction(() => window.__bb.artInfo.done);
-    const r = await page.evaluate(shareSteps, [["scene", "intro"], ["scene", "tutorial_a"], ["story", "began"], ["story", "park"]]);
+    const r = await page.evaluate(shareSteps, [["scene", "intro"], ["scene", "tutorial_pics"], ["story", "began"], ["story", "park"]]);
     expect(r.fails, r.fails.slice(0, 20).join("\n")).toEqual([]);
     expect(r.seen.shrank, "the picture got narrower").toBeGreaterThan(0);
     expect(r.seen.unfit, "even 40 % was not enough (reported)").toBeGreaterThan(0);

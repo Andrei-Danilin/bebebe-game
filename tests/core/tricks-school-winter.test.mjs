@@ -310,7 +310,7 @@ test("footprints: same seed, same prints; none in a practice game; Winter's leve
     return JSON.stringify([g.trick.st, g.big.x, g.big.y]);
   };
   assert.equal(run(8), run(8));
-  assert.equal(createGame({ world: "winter", n: 1, practice: 2, seed: 1, fx: false }).trick, null);
+  assert.equal(createGame({ world: "winter", n: 1, practice: 1, seed: 1, fx: false }).trick, null);
 });
 
 test("footprints (balance levers): Dad notices only prints within followRange cells and no older than followAge s, though they stay drawn for life s", () => {

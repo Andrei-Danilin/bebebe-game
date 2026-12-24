@@ -62,6 +62,12 @@ function popWords(e) {
   const v = L()[e.key];
   return typeof v === "function" ? v(...e.args) : v && typeof v === "object" ? v[e.args[0]] : v;
 }
+// SPEC-126: a finished step of the lesson: "Super!" over the kid, a burst and a sound (the core only says that the action worked)
+function cheerStep(l) {
+  popText(l.x, l.y - 64, L().tut.super, "#fde047");
+  burst(l.x, l.y - 10, "star", "#fde047", 16);
+  playSound("star");
+}
 // SPEC-077: the one-off part of a joke — the comic word, the burst, the sound (the record, the note and the long part: secrets.js)
 function jokeFx(e) {
   const J = LOOK.SECRET_LOOK.jokes[e.id], at = secretSpot(e), word = L().secretWord[e.id];
@@ -69,20 +75,21 @@ function jokeFx(e) {
   if (J.burst) for (const c of [].concat(J.burst[2])) burst(at.x, at.y, J.burst[0], c, J.burst[1]);
   if (J.sfx) playSound(J.sfx, { other: isOther(e.slot) });
 }
+function playHint(e) {
+  const pi = G.littles.findIndex(l => l.slot === e.slot);
+  if (e.kind === "kit") { ui.kitHintT = CFG.KIT_HINT_TIME; ui.kitHintPi = pi; }
+  else if (e.kind === "kitOff" && ui.kitHintPi === pi) ui.kitHintT = 0;
+  else if (e.kind === "heard") { ui.heardHintT = CFG.HEAR_HINT_TIME; ui.heardHintPi = pi; }
+  else if (e.kind === "freeze") ui.freezeT = LOOK.BELL_LOOK.freezeTime;   // SPEC-042: the first ring of the level
+  else if (e.kind === "practice" && e.done) cheerStep(G.littles[pi]);   // the HUD reads the lesson's step from the game (G.tut.step)
+}
 function playEvent(e) {
   if (e.type === "sfx") playSound(e.name, { delay: e.delay, other: isOther(e.slot) });   // SPEC-047: the file, else its beep; a bot's sound quieter, a delayed one (fall) a moment later
   else if (e.type === "burst") burst(e.x, e.y, e.kind, e.color, e.n);
   else if (e.type === "pop") popText(e.x, e.y, popWords(e), e.color, e.meaning);
   else if (e.type === "shake") ui.shake = e.t;
   else if (e.type === "wave") ui.waves.push({ x: e.x, y: e.y, t: 0, r: e.r });
-  else if (e.type === "hint") {
-    const pi = G.littles.findIndex(l => l.slot === e.slot);
-    if (e.kind === "kit") { ui.kitHintT = CFG.KIT_HINT_TIME; ui.kitHintPi = pi; }
-    else if (e.kind === "kitOff" && ui.kitHintPi === pi) ui.kitHintT = 0;
-    else if (e.kind === "heard") { ui.heardHintT = CFG.HEAR_HINT_TIME; ui.heardHintPi = pi; }
-    else if (e.kind === "freeze") ui.freezeT = LOOK.BELL_LOOK.freezeTime;   // SPEC-042: the first ring of the level
-    // "practice": the HUD reads the practice hint step from the game (G.tut.hint)
-  }
+  else if (e.type === "hint") playHint(e);
   // "mood": the 3D face and the mood sprites read Dad's mood from the game every frame
 }
 // empty the active game's queue in order: effects into sounds, particles, texts, shake, rings and hints (client code: under

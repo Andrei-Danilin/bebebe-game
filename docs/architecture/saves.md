@@ -104,8 +104,7 @@ The fast time is `fastTarget(world, n)` (by the difficulty index). Coins: see [C
 - `cleanSeen` works over `SEEN_IDS` (= `SCENE_IDS` + `tutorial`). Only `true` counts, unknown keys are dropped, a missing or broken value becomes all `false`. Fixtures: `pre-spec-022.json`, `pre-spec-029.json`.
 - `albumAt` and `wardrobeAt` are ISO date texts, absent until the album / wardrobe is opened. A date later than now + `CFG.FINDS.dateSlackDays` (1 day) is dropped, because it would keep the red dot off for ever.
 - `tutorialPending` is the one `seen` entry that is a string: a stop of `TUTORIAL_STOPS` (`story.js`: `intro`, `a`, `game1`, `b`, `c`, `d`, `game2`), present while a first-launch tutorial was left before its end, **absent** otherwise (`cleanSeen` adds it only for a valid stop, so every other save loads exactly as before).
-  - It is stored by name, so a new stop moves no old resume point; the stops are only ever added.
-  - `TUTORIAL_STOPS` is every step of `FIRST_STEPS` but the last page (a test checks it).
+  - Only `game1` (the lesson) is written; an older build understands it. The other stops come from older saves and resume the same way, so none is ever removed.
   - The flag is cleared when the card is **shown**, and the stop is kept in `resume.js` for Yes, so a reload with the card open never asks again.
   - An older build keeps it as an unknown `seen` key.
 

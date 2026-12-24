@@ -18,7 +18,7 @@ All rights reserved, see `LICENSE`.
   three little houses in the corner of the screen count them (a house with Zzz is a rest used, a grey one is a rest left).
   The 3rd rest stops the game for a moment, then the screen says **"Dad won this time!"** with **Try again** and **Map**; you keep
   the coins for your hugs and rescues. Every rest also costs coins on a win (−3 from the win line). There is no loss in the
-  practice games and in the coin rain. Online, the room shares the 3 rests and the loss ends the game for everyone.
+  lesson and in the coin rain. Online, the room shares the 3 rests and the loss ends the game for everyone.
 - **Near Dad — tiptoe!** If you run close to the Big One where he can't see you, he hears you: an 👂 pops up
   over his head, then a ❓ and he turns round to look — but not every time: sometimes he misses it. Tiptoe (hold
   `Shift`, tap the 👣 button on a touch screen, or tilt a gamepad stick just a little) and he hears nothing — tiptoeing is only a bit slower. Little "tap-tap" lines at your feet mean he can hear you.
@@ -63,15 +63,12 @@ Every scene can be skipped and watched again in **Story** (▶ on the chapter pi
 
 ## The tutorial
 
-On the very first launch the comic is followed by a **How to play** card (a picture, "Let's learn!" and Skip), then a
-short **tutorial** (Skip on the card or on any page jumps to the end):
-picture pages about hugs, pushes, rescues and tiptoeing → **practice game 1** (you and one bot against a slow Dad
-with 3 hearts: the bot gets pushed, you help it up, sneak behind Dad and hug him three times) → picture pages about
-the items, the banana, air kisses, the rescue kit and the mittens, and a last page about looking for stickers and secrets → **practice game 2** (lots of items and bananas,
-5 air kisses and 1 rescue kit just for this game, Dad with 5 hearts) → "You're ready!" and the level map with
-level 1 waiting. You can't lose a practice game, and nothing you do there changes your coins, stars, levels or
-things. On the Story's **❓ How to play** page, **Pictures** shows the tutorial's picture pages again and
-**Practice** plays the two practice games again (neither shows the card).
+On the very first launch the comic is followed by a **short lesson you play**: you stand on a meadow and it asks for one
+thing at a time, with a glowing target, a picture of the control to use (finger, keys or gamepad) and two or three words:
+run, tiptoe, hug Dad, help your friend, lure Dad onto a banana, blow a kiss, then beat him yourself. You can't lose it,
+nobody gets stuck (a step moves on by itself after a while), and you can skip it. Then "You're ready!" and the level map
+with level 1 waiting. Nothing you do there changes your coins, stars, levels or things. On the Story's **❓ How to play**
+page, **Pictures** shows the tutorial's 16 picture pages and **Practice** plays the lesson again.
 Since SPEC-029 Dad starts with **5 hearts** on Park 1 (one fewer on every level).
 
 ## Starting a level
@@ -97,7 +94,7 @@ So from opening the game to playing is three taps: Play → the bouncing stop �
 bubble; ▶ plays the whole comic), one chapter per world, How it ended (after the School's boss). A world's chapter opens with the world; until the comic pictures are drawn, a
 pencil sketch says "Comic coming soon". **❓ How to play** on the story screen shows the rules with
 pictures, the tutorial's first picture sheet and the controls; its **Pictures** button pages through all the tutorial
-pictures, and **Practice** plays the two practice games.
+pictures, and **Practice** plays the lesson.
 
 After a level: the win screen offers the next level, the **Map** and **Character** (its Items tab); a lost level offers **Try again**
 and the **Map**; the pause menu offers Continue, Map and Home.
@@ -184,8 +181,8 @@ Menus:
 | Level card | `Enter` or `1` — one player, `2` — two players, `S` — the world's story chapter, `Esc` — close | A — one player, X — two players, Y — story chapter, B — close | Play (computer: 1 / 2 players), ✕ or a tap outside — close |
 | Story | `←` / `→` — chapter, `V` — watch the chapter's scene again, `Esc` — back | D-pad or shoulders — chapter, X — watch the scene, Y — How to play, B — back | ◀ ▶ or swipe, ▶ on the picture — watch the scene |
 | Story scene | `Enter` / `Space` / `→` — next, `←` — back, `Esc` — skip | A — next, B — skip | tap — next, Skip |
-| How to play | `Enter` / `Space` — Practice (the two practice games), `V` — Pictures, `Esc` — back to the chapters | A — Practice, X — Pictures, Y / B — back | Pictures, Practice |
-| Tutorial | pages as a story scene (`Esc` — skip the whole tutorial); in a practice game `P` / `Esc` — pause (Continue · Try again · Skip), `Q` in the pause — skip | Start — pause, B in the pause — skip | Skip on every page, ⏭ in the corner of a practice game |
+| How to play | `Enter` / `Space` — Practice (the lesson), `V` — Pictures, `Esc` — back to the chapters | A — Practice, X — Pictures, Y / B — back | Pictures, Practice |
+| Tutorial | in the lesson `P` / `Esc` — pause (Continue · Try again · Skip), `Q` in the pause — skip; on the "You're ready!" page `Esc` — skip | Start — pause, B in the pause — skip | ⏭ in the corner of the lesson |
 | Character | `←` / `→` — tab (from Progress on through the Album's pages and the Book of secrets to Items), `Enter` / `Esc` — done; `R` — random outfit in the Wardrobe | D-pad left/right — tab, X — random outfit (Y — Player 2) | tap the tabs |
 
 ## Items
