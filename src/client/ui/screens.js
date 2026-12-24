@@ -25,7 +25,7 @@ import { drawGrownups } from "./grownups-screen.js";
 import { drawSettings } from "./settings.js";
 import { drawBanner, drawHUD } from "./hud.js";
 import { drawHUDPhone } from "./phone.js";
-import { drawLessonCue, drawLessonTarget } from "./lesson.js";
+import { drawLessonCue, drawLessonTarget, drawTipTarget } from "./lesson.js";
 import { drawRainBanner } from "./rain.js";
 import { drawLevelCard, drawMap } from "./map.js";
 import { menuFrame, phoneFrame } from "./menu.js";
@@ -114,11 +114,11 @@ export function drawUI(t) {
 function drawFrame(t, wall) {
   ui.buttonsGen = ui.screenSeq;                                       // SPEC-025: this frame's buttons belong to the screen now
   // SPEC-040: edgeArrows and hudRects are emptied, not remade (the __bb getters copy them)
-  ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.lessonMarks = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null; ui.settingsInfo = null; ui.albumInfo = null; ui.dots.length = 0;
+  ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.lessonMarks = null; ui.meetTipDrawn = { rect: null, mark: null }; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null; ui.settingsInfo = null; ui.albumInfo = null; ui.dots.length = 0;
   if (!paperUI()) paperCache.length = 0;                           // SPEC-020: и листы бумажных панелей — вне бумажных экранов
   ctx.setTransform(VIEW, 0, 0, VIEW, 0, 0);
   ctx.clearRect(0, 0, UW, UH);
-  if (!inMenus()) { drawLessonTarget(t); drawMarkers(t); drawMood(t); drawSecretJokes(t); drawFx(); if (PHONE) drawHUDPhone(t); else drawHUD(t); drawLessonCue(t); } else ui.moodInfo = null;
+  if (!inMenus()) { drawLessonTarget(t); drawTipTarget(t); drawMarkers(t); drawMood(t); drawSecretJokes(t); drawFx(); if (PHONE) drawHUDPhone(t); else drawHUD(t); drawLessonCue(t); } else ui.moodInfo = null;
   if (mode === "play" && ui.banner) drawBanner();
   drawSecretNote();                                      // SPEC-077: "New secret!" — in play only, after the banner, in its place
   if (!inMenus()) drawRainBanner();                    // SPEC-051: "Coin rain!" and the countdown (nothing outside the rain)

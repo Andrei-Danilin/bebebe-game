@@ -8,13 +8,13 @@ import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
 import { discPicture, drawSticks, hpHeart, iconButton, itemPicture, platePicture, toggleFullscreen } from "./draw.js";
 import { fitButton } from "./btnlayout.js";
-import { angerLabel, cloudHalf, chipFill, chipInk, chipText, drawBellHud, drawFreeze, noteChip, drawHeardHint, drawKitHint, heardHintOn, heartFill, hintPlate, kissButton, kitButton, kitHintOn, restText, timerText, swipeNoteOn, tiptoeBtnRect, tiptoeButton } from "./hud.js";
+import { angerLabel, cloudHalf, chipFill, chipInk, chipText, drawBellHud, drawFreeze, noteChip, drawKitHint, drawNotice, heartFill, hintPlate, kissButton, kitButton, noticeOn, restText, timerText, swipeNoteOn, tiptoeBtnRect, tiptoeButton } from "./hud.js";
 import { drawEdgeArrows, drawMinimap } from "./minimap.js";
 import { fitText, fz, labelFit, noteText, SCALED_STABLE, scaledW, STABLE } from "./text.js";
 import { drawHouses } from "./houses.js";
 import { cpx, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
-import { canKitNow, gloveLeft, myHeroes, pauseGame } from "../level.js";
+import { canKitNow, gloveLeft, kitHintOn, myHeroes, pauseGame } from "../level.js";
 import { gloveOf, invOf } from "../../core/rules.js";
 import { textW } from "./measure.js";
 import { drawRainPlate } from "./rain.js";
@@ -107,12 +107,12 @@ export function drawHUDPhone(t) {
     const rh = cpx(40), ry = UH - m - rh - resting.length * (rh + gap) - (swipeNoteOn() ? cpx(36) : 0);
     drawKitHint(m, ry, bw, rh, cpx(14), sz => noteText("main", sz), cpx(17), main);
   }
-  if (heardHintOn()) {                                   // SPEC-019: «Папа услышал топот!» — над ними, до двух строк
-    const n = resting.length + (kitHintOn() ? 1 : 0);
-    noteText("main", drawHeardHint(m, UH - m - n * (cpx(40) + gap) - (swipeNoteOn() ? cpx(36) : 0), bw, cpx(17), main, cpx(10)));
+  if (noticeOn()) {                                      // SPEC-019: «Папа услышал топот!» (SPEC-127: or a first-meeting tip) — над ними, до двух строк
+    const n = resting.length + (kitHintOn() ? 1 : 0), bottom = UH - m - n * (cpx(40) + gap) - (swipeNoteOn() ? cpx(36) : 0);
+    noteText("main", drawNotice({ x: m, bottom, w: bw, size: cpx(17), min: main, pad: cpx(10) }, cpx(LOOK.TIP_LOOK.phonePic)));
   }
   if (tutorialHintOn()) {                                // SPEC-029: подсказка тренировки — там же, внизу левее кнопок (в тренировке нет ни отдыха, ни тех подсказок)
-    ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), m, UH - m, bw, cpx(17), main, cpx(10));
+    ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), { x: m, bottom: UH - m, w: bw, size: cpx(17), min: main, pad: cpx(10) });
     noteText("main", ui.tutorialHintRect.size);
   }
   if (showMinimap()) { drawMinimap(t); drawEdgeArrows(); }

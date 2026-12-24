@@ -30,6 +30,7 @@ export const I18N = {
     ruleTiptoe: "Run near Dad and he hears you — tiptoe!",
     heardHint: k => `Dad heard you running! Tiptoe near him: hold ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "Found it!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
+    tips: { boots: "You run super fast!", cloak: "Dad can't see you!", shield: "One push can't hurt you!", mittens: n => `A hug takes ${n} hearts!`, find: "A sticker! Grab it!" },   // SPEC-127: the tip at the first meeting
     foundBy: n => `${n} found a sticker!`,   // SPEC-076: a friend in the online room took the level's sticker (the toast place)
     albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n} of ${w}. Look around!`, albumDone: "Complete!",   // SPEC-076: the album, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
@@ -209,6 +210,7 @@ export const I18N = {
     ruleTiptoe: "Si corrés cerca de papá, te escucha: ¡andá en puntitas de pie!",
     heardHint: k => `¡Papá te escuchó correr! Cerca de él andá en puntitas: mantené ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "¡Lo encontraste!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
+    tips: { boots: "¡Corrés rapidísimo!", cloak: "¡Papá no te ve!", shield: "¡Un empujón no te hace nada!", mittens: n => `¡Un abrazo saca ${n} corazones!`, find: "¡Una figurita! ¡Agarrala!" },
     foundBy: n => `¡${n} encontró una figurita!`,   // SPEC-076: a friend in the online room took the level's sticker (the toast place)
     albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Nivel ${n}`, albumHint: (n, w) => `Escondida en el nivel ${n}: ${w}. ¡Buscá bien!`, albumDone: "¡Completo!",   // SPEC-076: the album, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
@@ -379,6 +381,7 @@ export const I18N = {
     // SPEC-028: на бразильской клавиатуре (ABNT2) на клавише «/» американской раскладки написано «;»
     heardHint: k => `O Papai ouviu você correr! Perto dele, ande na ponta dos pés: segure ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (;)",
     foundIt: "Achou!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
+    tips: { boots: "Você corre super-rápido!", cloak: "O Papai não vê você!", shield: "Um empurrão não te derruba!", mittens: n => `Um abraço tira ${n} corações!`, find: "Uma figurinha! Pegue!" },
     foundBy: n => `${n} achou uma figurinha!`,   // SPEC-076: a friend in the online room took the level's sticker (the toast place)
     albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Fase ${n}`, albumHint: (n, w) => `Escondida na fase ${n}: ${w}. Procure bem!`, albumDone: "Completo!",   // SPEC-076: the album, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
@@ -548,6 +551,7 @@ export const I18N = {
     ruleTiptoe: "Бежишь рядом с папой — он слышит. Иди на цыпочках!",
     heardHint: k => `Папа услышал топот! Рядом с ним иди на цыпочках: держи ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (.)",
     foundIt: "Нашёл!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
+    tips: { boots: "Ты бегаешь быстрее всех!", cloak: "Папа тебя не видит!", shield: "Один толчок не страшен!", mittens: n => `Обнимашка забирает ${n} сердечка!`, find: "Наклейка! Хватай её!" },
     foundBy: n => `Наклейка найдена: ${n}!`,   // SPEC-076: a friend in the online room took the level's sticker (the toast place)
     albumCount: (n, m) => `Альбом: ${n} / ${m}`, albumLevel: n => `Уровень ${n}`, albumHint: (n, w) => `Спрятана на уровне ${n}: ${w}. Поищи!`, albumDone: "Собрано!",   // SPEC-076: the album, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes

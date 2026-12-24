@@ -115,9 +115,10 @@ Part of the code map: [architecture.md](../architecture.md).
 
 - `heardHintDone` (once per level for all players) is the game's. The game emits `hint { kind: "heard", slot }`; the client keeps the timer `ui.heardHintT` (`HEAR_HINT_TIME`) and `ui.heardHintPi`, counts it down each step (`stepGame`) and clears it with every new game. `heardHintOn()` = `play` and `heardHintT > 0`.
 - `heardHintText()` = `heardHintTouch(tiptoeTap)` on a phone or a touch device, else `heardHint(heardKey())` (`heardKey2` for P2 with two players, else `heardKey1`).
-- **`drawHeardHint(x, bottom, w, size, min, pad)`** draws a plate of up to two rows (`noteRows`, widths × `TEXT_TEST_SCALE`) with its bottom edge at `bottom`:
-  - desktop: 600 px, centred above the rest bars and the kit hint (30 px higher on a touch screen in the first 5 s, above the touch hint);
-  - phone: at the bottom left above the rest bars and the kit hint (and the touch hint in the first 5 s).
+- **The notice plate** (`ui/hud.js`): `noticeOn()` = a first-meeting tip is up or `heardHintOn()`; `drawNotice(box, pic)` draws the one plate of this place, the tip ([client.md](client.md#first-meeting-tips)) else the heard hint / "Found it!", through `hintPlate(id, text, box)` (`box` = `{ x, bottom, w, size, min, pad, picture }`; up to two rows, `noteRows`, widths × `TEXT_TEST_SCALE`, its bottom edge at `bottom`):
+  - desktop: 600 px, centred above the rest bars and the kit hint (30 px higher on a touch screen while the touch hint shows);
+  - phone: at the bottom left above the rest bars and the kit hint (and the touch hint while it shows).
+- While a tip is up the heard timer waits (`hintTick`), and a new tip waits for a running heard plate.
 - `hudRects` id `heardHint` (the phone banner avoids it in `placePhoneBanner`); `heardHintRect` `{ x, y, w, h, text, rows, size }`, reset in `drawUI`.
 
 ### Visuals

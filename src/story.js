@@ -108,4 +108,6 @@ const TRICK_SEEN_IDS = Object.freeze(WORLDS.map(w => "trick_" + w));
 // The one `seen` entry that is not a boolean; the next launch asks "Shall we finish learning how to play?" once (tutorial.js)
 export const TUTORIAL_STOPS = Object.freeze(["intro", "a", "game1", "b", "c", "d", "game2"]);
 // SPEC-111: snake — the banana snake's tip card (the comic before the first level 5 a player starts) has been shown; a field added, SAVE_VERSION stays
-export const SEEN_IDS = Object.freeze([...SCENE_IDS, ...TRICK_SEEN_IDS, "snake", "tutorial", "tutorialPending"]);
+// SPEC-127: tip_<id> — the picture tip of that thing has been up its whole time (client/tips.js)
+const TIP_SEEN_IDS = Object.freeze(["boots", "cloak", "shield", "mittens", "find"].map(id => "tip_" + id));
+export const SEEN_IDS = Object.freeze([...SCENE_IDS, ...TRICK_SEEN_IDS, ...TIP_SEEN_IDS, "snake", "tutorial", "tutorialPending"]);

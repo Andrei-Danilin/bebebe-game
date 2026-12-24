@@ -19,6 +19,8 @@ export const ui = {
   acc: 0,                    // SPEC-034: game-time accumulator (s, < CFG.STEP)
   // SPEC-012: hint timers (seconds left, player) and wide-push rings { x, y, t, r }
   kitHintT: 0, kitHintPi: 0, heardHintT: 0, heardHintPi: 0, waves: [],
+  meetTip: /** @type {null | { id: string, value: any, t: number }} */ (null),   // SPEC-127: the tip now up (tips.js)
+  meetTipDrawn: { rect: /** @type {any} */ (null), mark: /** @type {null | { x: number, y: number }} */ (null) },   // SPEC-127: what this frame drew of it (probe)
   dots: /** @type {string[]} */ ([]), albumInfo: /** @type {any} */ (null),   // SPEC-076: probes
   album: { page: 0, big: /** @type {null | number} */ (null), focus: /** @type {null | number} */ (null), ring: false },   // SPEC-076: Album state
   found: /** @type {null | { id: string, t: number }} */ (null),   // SPEC-076: sticker just picked up

@@ -61,6 +61,7 @@ const LOGIC_GETTERS = ["picturesMade", "restsUsed", "restsLeft", "snake", "dadSc
   "rain",                          // SPEC-051: the coin rain of the active game (a copy of G.rain: the clock, the coins, what each slot took — plain data; rainHud is the drawn part)
   "finds",                         // SPEC-076: the level's find, what the device has found and the list (plain data; albumInfo is the drawn part)
   "newItems",                      // SPEC-120: the new accessories of the wardrobe's card (a copy of ui.newItems — plain data; the card is the drawn part)
+  "meetTip",                       // SPEC-127: the running first-meeting tip (id, time, words — plain data; meetTipDrawn is the drawn part)
   "previewInfo"];   // SPEC-041: the level card previews built / hits / size — plain numbers   // SPEC-038: counters and flags (how many times fit() ran, the new-version hint) — plain numbers, nothing drawn
 test("every __bb getter is drawn state (SIM_DRAWN) or listed logic state", async ({ page }) => {
   const errors = await openGame(page, { sim: true });   // descriptors only, nothing drawn is read

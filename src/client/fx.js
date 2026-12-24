@@ -15,6 +15,7 @@ import { LOOK } from "./look.js";
 import { secretSpot, secretTick } from "./secrets.js";
 import { simMode } from "./screen.js";
 import { isOther, playSound } from "./sound.js";
+import { meetTipOn, tipsTick } from "./tips.js";
 import { tutorialNext } from "./tutorial.js";
 import { mode, ui } from "./state.js";
 import { applyGameEvent } from "./payout.js";
@@ -49,7 +50,9 @@ export function viewTick(dt) {
 export function bannerTick(dt) { if (ui.banner && (ui.banner.t += dt) >= LOOK.BANNER_TIME) ui.banner = null; }
 // подсказки «Нажми 🩹» и «Папа услышал топот!» гаснут, пока уровень идёт (каждый шаг игры)
 export function hintTick(dt) {
-  ui.kitHintT = Math.max(0, ui.kitHintT - dt); ui.heardHintT = Math.max(0, ui.heardHintT - dt); ui.freezeT = Math.max(0, ui.freezeT - dt);
+  tipsTick(dt);
+  ui.kitHintT = Math.max(0, ui.kitHintT - dt); ui.freezeT = Math.max(0, ui.freezeT - dt);
+  if (!meetTipOn()) ui.heardHintT = Math.max(0, ui.heardHintT - dt);   // SPEC-127: while a tip has the place, "Dad heard you" waits
   foundTick(dt);
   const D = LOOK.SECRET_LOOK.drip;
   for (const at of secretTick(dt)) burst(at.x, at.y, "splash", D.color, D.n);   // SPEC-077: the boots of a kid who splashed drip

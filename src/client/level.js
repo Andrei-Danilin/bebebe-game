@@ -26,6 +26,8 @@ import { lessonDue } from "./tutorial-data.js";
 
 // a kiss or a kit needs the play screen too (pause: the client does not step the game, and the buttons do nothing)
 export const canKitNow = l => mode === "play" && canUseKit(l);
+// SPEC-007: the "Press 🩹" hint is up (its time runs in fx.js, the kid can still get up with a kit)
+export const kitHintOn = () => mode === "play" && ui.kitHintT > 0 && canKitNow(G.littles[ui.kitHintPi]);
 // the Little Ones THIS DEVICE plays: online, his one hero (the view game's slot — the other kids are drawn from the Room); otherwise the first G.players kids. The buttons, badges
 // and hints of the HUD read the kid they are for from here — never littles[0]. Online with no hero of this device on screen (the result screen: onlineSlot is -1 while onlinePlay is still true) — none
 export const myHeroes = () => (ui.onlinePlay ? (ui.onlineSlot >= 0 && G.littles[ui.onlineSlot] ? [G.littles[ui.onlineSlot]] : []) : G.littles.slice(0, G.players));
@@ -67,7 +69,7 @@ function localSlots(n) {
 }
 const localStock = () => ({ shared: true, kisses: progress.inv.kisses, kits: progress.inv.rescues, gloves: { mittens: progress.inv.mittens, mega: progress.inv.mega } });
 // the client's per-game view state from scratch: texts, particles, shake, sticks, the reset button, the menu spin of the Big One
-function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; ui.found = null; ui.secretNote = null; }
+function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; ui.found = null; ui.secretNote = null; ui.meetTip = null; }
 function buildLocal(n, playable) {
   if (PHONE) n = 1;                  // on a phone one kid plays
   clearView();
