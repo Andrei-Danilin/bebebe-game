@@ -1,6 +1,6 @@
 # SPEC-127 — A short picture tip at the first meeting
 
-Status: ready
+Status: done (merged by "Merge SPEC-127", see git log)
 Complexity: M
 Branch: SPEC-127-first-meeting-tips
 Decided by: the kids (2026-12-24: less reading, learn by playing); Andrei (2026-12-24: agreed to the tips as the second part of the playable lesson); Claude — every word, number and drawing detail below (check with the kids).
