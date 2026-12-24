@@ -10,6 +10,9 @@ export const BADGE_KEYS = Object.freeze(["hugs", "rescues"]);
  */
 export const actionPay = c => ({ hugs: (c.hugs ?? 0) * REWARD.PER_HUG, rescues: (c.rescues ?? 0) * REWARD.PER_RESCUE, lastHug: (c.lastHugs ?? 0) * REWARD.LAST_HUG, badges: (c.badges ?? 0) * REWARD.BADGE });
 
+/** all the coins of an actionPay */
+export const paySum = pay => Object.values(pay).reduce((a, b) => a + b, 0);
+
 // the slots with the most `key` (all that are tied); nobody when the best is 0
 function leaders(perSlot, key) {
   const slots = Object.keys(perSlot), best = Math.max(0, ...slots.map(s => perSlot[s][key] ?? 0));
@@ -26,7 +29,7 @@ export function contestOf(perSlot, paid) {
   const won = Object.fromEntries(Object.keys(perSlot).map(s => [s, /** @type {string[]} */ ([])]));
   for (const key of BADGE_KEYS) for (const s of leaders(perSlot, key)) won[s].push(key);
   const rows = Object.keys(perSlot).filter(s => paid(s) || won[s].length).map(s => {
-    const c = perSlot[s], isPaid = paid(s), coins = isPaid ? Object.values(actionPay({ ...c, badges: won[s].length })).reduce((a, b) => a + b, 0) : 0;
+    const c = perSlot[s], isPaid = paid(s), coins = isPaid ? paySum(actionPay({ ...c, badges: won[s].length })) : 0;
     return { slot: s, paid: isPaid, hugs: c.hugs, rescues: c.rescues, coins, badges: won[s] };
   });
   return { rows };

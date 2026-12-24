@@ -2,8 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, REWARD } from "../../src/core/config.js";
-import { checkContacts, computeReward, decodeHud, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, updateDowned, withGame } from "../../src/core/index.js";
-import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceLoss, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, seqCeiling, slotName, snapshotOf, snapshotText, stepGame } from "../../online/src/sim.js";
+import { checkContacts, computeReward, decodeHud, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, updateDowned, withGame, gameOver, slotName } from "../../src/core/index.js";
+import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceLoss, forceWin, humanGone, humanJoined, makeGame, pinPlay, resultsOf, rewindMs, seqCeiling, snapshotOf, snapshotText, stepGame } from "../../online/src/sim.js";
 import { Attachments } from "../../online/src/limits.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
@@ -101,7 +101,7 @@ test("a whole level with five kids: snapshots stay compact, events are keys, the
   const g = makeGame(lobby([0, 1, 2, 3, 4].map(i => human(i))), { seed: 7, auto: true });
   let max = 0, maxEv = 0, n = 0, steps = 0;
   const kinds = new Set();
-  for (; !isOver(g) && steps < 60 * 300; steps++) {
+  for (; !gameOver(g) && steps < 60 * 300; steps++) {
     stepGame(g);
     if (steps % 3 === 0) {
       const d = drainEvents(g), snap = snapshotOf(g, steps, d.events, d.lost);
@@ -111,7 +111,7 @@ test("a whole level with five kids: snapshots stay compact, events are keys, the
       assert.deepEqual(Object.keys(snap).slice(0, 2), ["type", "tick"]);
     }
   }
-  assert.ok(isOver(g), "the autopilot wins Park 1");
+  assert.ok(gameOver(g), "the autopilot wins Park 1");
   assert.ok(max < 2048, `the biggest snapshot is ${max} bytes`);
   assert.ok(maxEv <= 24 + 8, "cosmetic capped at 24, a few economy events on top");
   assert.ok(n > 50);
@@ -254,7 +254,7 @@ test("every world's trick fits the snapshot budget with five kids over a whole l
   for (const [world, n] of [["park", 1], ["field", 1], ["city", 1], ["school", 1], ["beach", 1], ["winter", 1], ["winter", 8], ["city", 8]]) {
     const g = makeGame({ ...lobby([0, 1, 2, 3, 4].map(i => human(i))), world, n }, { seed: 21, auto: true });
     let max = 0, name = null, steps = 0;
-    for (; !isOver(g) && steps < 60 * 80; steps++) {
+    for (; !gameOver(g) && steps < 60 * 80; steps++) {
       stepGame(g);
       if (steps % 3 === 0) { const d = drainEvents(g), snap = snapshotOf(g, steps, d.events, d.lost); max = Math.max(max, JSON.stringify(snap).length); name = snap.trick?.n ?? name; }
     }
@@ -456,15 +456,15 @@ test("the Room's results pass decodeResult as they are (no problem told)", () =>
   }
 });
 
-test("SPEC-110 AC 12: the team's 3rd rest ends the Room's game as lost — isOver after the beat, each kid's result is paid as leaving early with his own counts", () => {
+test("SPEC-110 AC 12: the team's 3rd rest ends the Room's game as lost — gameOver after the beat, each kid's result is paid as leaving early with his own counts", () => {
   const lob = { ...lobby([human(0), human(1)]), n: 3, owner: 0, map: { park: { open: true, reason: "start", unlocked: 3, won: 0b11, stars: "31" } } };
   lob.play = pinPlay(lob);
   const g = makeGame(lob, { seed: 11 });
   forceLoss(g, { hugs: [2, 1], rescues: [1, 0], stars: [0, 1] });
   assert.equal(g.phase, "loseBeat");
-  assert.equal(isOver(g), false, "the beat is on: the level is not over yet");
+  assert.equal(gameOver(g), false, "the beat is on: the level is not over yet");
   for (let i = 0; i < Math.ceil((CFG.LOSE_BEAT + 0.2) / CFG.STEP); i++) stepGame(g);
-  assert.equal(isOver(g), true);
+  assert.equal(gameOver(g), true);
   const { results, owner } = resultsOf(g, lob, { id: 3 });
   assert.equal(owner, null, "a loss changes no map");
   const [a, b] = results;

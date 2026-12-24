@@ -42,7 +42,7 @@ export function readFragment(hash, max = CFG.MOVE_MAX) {
 // (what a device holds only because the game was opened — seen scenes, the last world — does not count)
 const fresh = () => loadProgress(null);
 const shape = p => JSON.stringify([p.coins, p.worlds, p.owned, p.inv, p.upgrades]);
-export const hasOwnProgress = () => shape(progress) !== shape(fresh());
+const hasOwnProgress = () => shape(progress) !== shape(fresh());
 
 const clearFragment = () => { try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* no history API: the fragment stays */ } };
 
@@ -64,7 +64,7 @@ export function initMove() {
 
 // the card is due on the home screen (main.js asks once, after the first-run screens)
 export const moveDue = () => pending !== null;
-export const moveOpen = () => !!document.getElementById(ID);
+const moveOpen = () => !!document.getElementById(ID);
 
 // asked once: the grown-ups' gate first (✕ keeps this device's progress), then the choice
 export function askMove() {

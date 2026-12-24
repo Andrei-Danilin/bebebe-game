@@ -36,7 +36,7 @@ const cells = grid => Array.from(grid).join("");   // a typed grid as one string
  * timers) and not what only the Room decides (Dad's own grid).
  * @param {any} g a built game (createGame) @returns {any}
  */
-export function levelShape(g) {
+function levelShape(g) {
   const o = g.obstacles.map(/** @param {any} q */ q => [q.shape, q.kind ?? "", r1(q.x), r1(q.y), r1(q.w ?? 0), r1(q.h ?? 0), r1(q.r ?? 0), r1(q.sr ?? 0), q.v ?? 0, q.s ?? 0, q.move ? 1 : 0, q.sight ? 1 : 0, q.fountain ? 1 : 0]);
   const zone = /** @param {any} z */ z => (z ? [r1(z.x), r1(z.y), r1(z.w ?? 0), r1(z.h ?? 0), ...(z.exits ?? []).map(/** @param {any} e */ e => [r1(e.x), r1(e.y)])] : null);
   const T = g.trick;

@@ -25,7 +25,7 @@ export function isStandalone() {
       || new URLSearchParams(debugSearch()).get("standalone") === "1";
   } catch (e) { return false; }
 }
-export const STANDALONE = isStandalone();                 // режим отображения не меняется за сессию
+const STANDALONE = isStandalone();                 // режим отображения не меняется за сессию
 // SPEC-038 (RR-34): кнопка «во весь экран» — только где она что-то делает: есть Fullscreen API (обычный или webkit; на iPhone
 // Safari его нет) и это не установленное приложение. Решается при рисовании: HUD (hud.js, phone.js) и сдвиг кнопок рядом
 export const fullscreenShown = () => !STANDALONE && !isNative() && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
@@ -57,7 +57,7 @@ function playArea() {
   return { w: w > 0 ? w : window.innerWidth, h: h > 0 ? h : window.innerHeight };
 }
 
-export let afterFit = null;             // SPEC-039: what fit() does last, given the old CSS width (input.js's initInput sets it: the name input)
+let afterFit = null;             // SPEC-039: what fit() does last, given the old CSS width (input.js's initInput sets it: the name input)
 export let onFit = null;               // телефон: 3D-камера подстраивается под форму холста (задаётся в разделе 3D)
 export let fitCount = 0;               // SPEC-038: сколько раз fit() переделал холсты (для теста: пачка resize — один раз)
 // SPEC-038 (RR-72): пачка resize / orientationchange за кадр — один fit() (он пересоздаёт оба холста). Событие только ставит флаг;

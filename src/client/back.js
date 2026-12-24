@@ -52,19 +52,19 @@ function arm(e) {
   if (!onGuard) pushGuard();
 }
 function armOnActivation() { for (const t of ACTIVATION) window.addEventListener(t, arm, true); }   // a listener added twice is one
-export const leaveOpen = () => !!document.getElementById("leave");
+const leaveOpen = () => !!document.getElementById("leave");
 // the dialog: Yes / No; Enter, Space and pad A press the highlighted button (ui/card.js), the highlight starts on No
-export function askLeave() {
+function askLeave() {
   if (leaveOpen()) return;
   showCard("leave", L().leaveAsk, [[L().yes, leave, "yes"], [L().no, stay, "no"]], { back: ["no"], hl: 1 });   // SPEC-050: Escape, pad B and the system Back press No (card.js cardCancel)
 }
 // No (or Escape / pad B / another Back on the open dialog): the dialog closes (and the guard is put back if it is missing)
-export function stay() {
+function stay() {
   hideCard("leave");
   if (!onGuard && !isNative()) pushGuard();   // the app has no history guard (its Back is an event)
 }
 // Escape and pad B on the open dialog; false when it is not open
-export function leaveCancel() {
+function leaveCancel() {
   if (!leaveOpen()) return false;
   stay();
   return true;

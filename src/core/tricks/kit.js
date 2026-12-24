@@ -71,7 +71,7 @@ export function forbiddenCells(gen) {
   return { house, apron };
 }
 // the cells the layout itself fills (walls, cottages, water, ponds, trees, rocks, bushes) plus the houses and aprons
-export function occupiedCells(gen) {
+function occupiedCells(gen) {
   const occ = new Uint8Array(COLS * ROWS), { house, apron } = forbiddenCells(gen);
   const fill = (x0, y0, w, h) => { for (let y = Math.max(0, y0); y < Math.min(ROWS, y0 + h); y++) for (let x = Math.max(0, x0); x < Math.min(COLS, x0 + w); x++) occ[y * COLS + x] = 1; };
   for (const it of gen.items) {

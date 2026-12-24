@@ -55,7 +55,7 @@ function beep(f, dur, type = "square", vol = 0.06, delay = 0) {
   o.connect(g); g.connect(sfxOut());
   o.start(t0); o.stop(t0 + dur + 0.02);
 }
-export const SFX = {
+const SFX = {
   push: () => { beep(180, 0.08, "sawtooth", 0.08); beep(90, 0.25, "sawtooth", 0.08, 0.05); },
   hug: () => { beep(660, 0.1, "triangle", 0.09); beep(880, 0.15, "triangle", 0.09, 0.09); },
   rescue: () => { beep(523, 0.1, "square", 0.05); beep(784, 0.18, "square", 0.05, 0.1); },

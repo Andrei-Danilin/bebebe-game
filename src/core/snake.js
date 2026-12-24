@@ -4,8 +4,8 @@
 // the one who threw a kiss. The spot is picked from the READY level with its own seeded stream, like the hidden sticker (finds.js), so the map and every "same seed, same game" stay as they were. Core module.
 import { CELL, CFG, COLS, ROWS } from "./config.js";
 import { emit, logEvent } from "./events.js";
-import { findSpot, cellCenter, keepOut, openNeighbours, pathFromKids } from "./finds.js";
-import { bigReach } from "./grid.js";
+import { findSpot, keepOut, openNeighbours, pathFromKids } from "./finds.js";
+import { bigReach, cellCenter } from "./grid.js";
 import { levelSeed } from "./level/generate.js";
 import { dist, distToRect, mulberry32, noGameRng } from "./util.js";
 import { G } from "./active.js";

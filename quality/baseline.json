@@ -176,7 +176,7 @@
         "autoGoalCareful": 28
       },
       "src/core/big.js": {
-        "updateBig": 49
+        "updateBig": 45
       },
       "src/core/bots.js": {
         "updateBots": 59
@@ -199,7 +199,7 @@
       "src/core/level/layouts.js": {
         "arenaLayout": 31,
         "emitWalls": 19,
-        "mazeLayout": 51,
+        "mazeLayout": 49,
         "riverLayout": 33,
         "roomsLayout": 21,
         "roomsLayout > split": 29,
@@ -210,7 +210,6 @@
         "validateLevel": 31
       },
       "src/core/path.js": {
-        "clearTo": 15,
         "steerPoint": 14
       },
       "src/core/practice.js": {
@@ -226,7 +225,7 @@
         "walkDistances": 21
       },
       "src/core/rules.js": {
-        "checkContacts": 21,
+        "checkContacts": 17,
         "hug": 14,
         "spawnItem": 15,
         "starSpotOk": 13,
@@ -550,7 +549,7 @@
         "updateBots": 78
       },
       "src/core/level/layouts.js": {
-        "mazeLayout": 80,
+        "mazeLayout": 78,
         "roomsLayout": 78
       }
     },
@@ -1117,7 +1116,7 @@
         "autoGoalCareful": 24
       },
       "src/core/big.js": {
-        "updateBig": 71
+        "updateBig": 59
       },
       "src/core/bots.js": {
         "updateBots": 92
@@ -1137,7 +1136,7 @@
       "src/core/level/layouts.js": {
         "arenaLayout": 55,
         "emitWalls": 33,
-        "mazeLayout": 85,
+        "mazeLayout": 83,
         "riverLayout": 47,
         "roomsLayout": 30,
         "roomsLayout > split": 44,
@@ -1148,7 +1147,6 @@
         "validateLevel": 32
       },
       "src/core/path.js": {
-        "clearTo": 18,
         "steerPoint": 20
       },
       "src/core/practice.js": {
@@ -1354,405 +1352,21 @@
   "knip": [
     {
       "category": "exports",
-      "file": "online/src/protocol.js",
-      "name": "NAME_PARTS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "online/src/protocol.js",
-      "name": "PLATFORMS",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "online/src/protocol.js",
-      "name": "STEPS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "online/src/sim.js",
-      "name": "INPUT_MAX_QUEUE",
-      "reason": "the Worker's own constant, named only in a comment of tests/online/sim.test.mjs; used inside online/src/sim.js: the `export` is not needed."
-    },
-    {
-      "category": "exports",
-      "file": "online/src/sim.js",
-      "name": "INPUT_MAX_STEPS",
-      "reason": "the Worker's own constant, named only in a comment of tests/online/sim.test.mjs; used inside online/src/sim.js: the `export` is not needed."
-    },
-    {
-      "category": "exports",
-      "file": "online/src/stats.js",
-      "name": "COUNTERS",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/audio/music.js",
-      "name": "musicOn",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/audio/music.js",
-      "name": "wantedTrack",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/back.js",
-      "name": "askLeave",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/back.js",
-      "name": "leaveCancel",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/back.js",
-      "name": "leaveOpen",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/back.js",
-      "name": "stay",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/fx.js",
-      "name": "clientFx",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/move.js",
-      "name": "hasOwnProgress",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/move.js",
-      "name": "moveOpen",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
       "file": "src/client/move.js",
       "name": "readFragment",
       "reason": "tests/move.spec.js reads it inside page.evaluate with a dynamic import(\"./src/client/move.js\"): knip cannot follow it. Keep."
     },
     {
       "category": "exports",
-      "file": "src/client/online/lobby.js",
-      "name": "hostMap",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/online/predicted.js",
-      "name": "hugTouch",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/resume.js",
-      "name": "resumeOpen",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/save.js",
-      "name": "COPY_NAMES",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/save.js",
-      "name": "persistState",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/screen.js",
-      "name": "STANDALONE",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/screen.js",
-      "name": "afterFit",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/sound.js",
-      "name": "SFX",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/housekit.js",
-      "name": "doorAt",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/housekit.js",
-      "name": "isFree",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/materials.js",
-      "name": "paperOn",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/previews.js",
-      "name": "progressTab",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/sync.js",
-      "name": "CONE_N",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/tricks3d.js",
-      "name": "prints3d",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/tricks3d.js",
-      "name": "sprays",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/tricks3d.js",
-      "name": "trucks",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/tricks3d.js",
-      "name": "waveMeshes",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/tutorial-data.js",
-      "name": "HOWTO_ART",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/tutorial-data.js",
-      "name": "READY_ART",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/draw.js",
-      "name": "drawMitten",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/draw.js",
-      "name": "nameLabel",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/minimap.js",
-      "name": "mmKey",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/online.js",
-      "name": "onlineBack",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/core/compat.js",
-      "name": "levelShape",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/events.js",
-      "name": "pushEvent",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/core/events.js",
-      "name": "tutorialNote",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/core/game.js",
-      "name": "buildGame",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/core/game.js",
-      "name": "fillSlots",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/grid.js",
-      "name": "nearDown",
-      "reason": "declared and never used anywhere: delete it."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/pickup.js",
-      "name": "pickupSound",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/core/progress-rules.js",
-      "name": "hasFlatProgress",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/rain.js",
-      "name": "rainLeft",
-      "reason": "declared and never used anywhere: delete it."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/snapshot.js",
-      "name": "encodeItem",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/snapshot.js",
-      "name": "encodeKiss",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/snapshot.js",
-      "name": "encodeLittle",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/snapshot.js",
-      "name": "encodeRain",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/snapshot.js",
-      "name": "encodeShot",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/snapshot.js",
-      "name": "encodeStar",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/snapshot.js",
-      "name": "r2",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/core/soundloops.js",
-      "name": "LOOP_NAMES",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/tricks/footprints.js",
-      "name": "printLeft",
-      "reason": "declared and never used anywhere: delete it."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/tricks/kit.js",
-      "name": "occupiedCells",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
       "file": "src/core/util.js",
       "name": "rngOff",
       "reason": "a live binding the gameplay-rng guard reads inside util.js; the `export` is not needed (tests/modules.spec.js names it in a text record only)."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/worlditems.js",
-      "name": "LAUNCH_KINDS",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/story.js",
-      "name": "TRICK_SEEN_IDS",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "tests/ci-font.js",
-      "name": "FAMILY",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "tests/helpers.js",
-      "name": "READY_MS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "tests/helpers.js",
-      "name": "seedGame",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "tests/helpers.js",
-      "name": "testSeed",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "tests/stall/detector.mjs",
-      "name": "longExempt",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     }
   ],
   "duplication": {
     "online/src": 0,
     "scripts": 0.15,
-    "src": 0.47,
+    "src": 0.43,
     "tests": 4.03
   },
   "version": 1

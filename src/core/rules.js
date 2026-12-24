@@ -4,15 +4,16 @@ import { CELL, CFG, COLS, GLOVES, levelsPerWorld, REWARD, ROWS, upgBonus, worldE
 import { contestOf } from "./contest.js";
 import { angDiff, clamp, dist, normAng, rand, rng, turnToward } from "./util.js";
 import { emit, eventsSince, logEcon, logEvent } from "./events.js";
-import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
+import { cellCenter, cellIdx, exitSpot } from "./grid.js";
 import { bigMood, bossPower } from "./mood.js";
 import { resolveWalls, steerTo } from "./path.js";
 import { fastTarget } from "./progress-rules.js";
 import { isRainLevel, startRain } from "./rain.js";
 import { trickKeepsDadOut, trickSpeedMul } from "./tricks/query.js";
-import { canAct, inDanger, inSafe, los, moveSolidAt, seeSolidAt } from "./world.js";
+import { canAct, inDanger, inSafe, los, seeSolidAt } from "./world.js";
 import { dadDown, itemLife, touchWorldItem, worldItemKind } from "./worlditems.js";
 import { emitPickup, hugContact, hugReady, hugSound, pickKey, pickupKind, touchesItem, touchesStar } from "./pickup.js";
+import { bigCanPush } from "./vision.js";
 import { G } from "./active.js";
 
 // прибавка улучшения k для этого маленького: его уровень (взят при создании; у ботов нет) × step
@@ -173,11 +174,13 @@ export function winNow() {
   if (G.phase === "won" || G.phase === "rain") return;
   if (G.tutorialGame) { G.phase = "won"; logEcon("practiceWin", { step: G.tutorialGame }); return; }   // SPEC-029: тренировка — без экрана победы и награды, дальше по обучению (клиент)
   // SPEC-051: a boss level's win is final only after the coin rain (the win is logged and the jingle plays now, as always)
-  if (isRainLevel()) { logEvent("win", {}); emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" }); startRain(); return; }
-  G.phase = "won";
-  logEvent("win", {}); logEcon("result", levelResult(true)); emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" });
+  const rain = isRainLevel();
+  logEvent("win", {});
+  if (!rain) finishWin();
+  emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" });
+  if (rain) startRain();
 }
-// SPEC-051: the rain is over — the result is final (the win screen pays it)
+// the result is final (the win screen pays it): at the win, or SPEC-051: when the coin rain is over
 export function finishWin() {
   if (G.phase === "won") return;
   G.phase = "won";
@@ -213,26 +216,32 @@ function kissHit(k) {
   emit("pop", { key: "blush", args: [], x: G.big.x, y: G.big.y - 112, color: "#fda4af" });   // выше имени Большого
   if (G.big.hp <= 0) winSoon();                            // последнее полсердечка — победа, как после обнимашки
 }
+// a kiss that met a wall or flew its whole way: it ends with a puff of n stars at (x, y)
+function kissMiss(k, x, y, n, color) { k.done = true; logEvent("kiss", { who: k.owner, result: "miss" }); emit("burst", { kind: "star", x, y, n, color }); }
 export function updateKisses(dt) {
   for (const k of G.kisses) {
     let left = CFG.KISS_SPEED * dt;
     while (left > 0 && !k.done) {
       const s = Math.min(CFG.KISS_STEP, left, CFG.KISS_RANGE - k.travel);
       k.x += k.dx * s; k.y += k.dy * s; k.travel += s; left -= s;
-      if (seeSolidAt(k.x, k.y)) { k.done = true; logEvent("kiss", { who: k.owner, result: "miss" }); emit("burst", { kind: "star", x: k.x - k.dx * CFG.KISS_STEP, y: k.y - k.dy * CFG.KISS_STEP, n: 8, color: "#ff9ecb" }); }   // стена, дерево, камень, край карты
+      if (seeSolidAt(k.x, k.y)) kissMiss(k, k.x - k.dx * CFG.KISS_STEP, k.y - k.dy * CFG.KISS_STEP, 8, "#ff9ecb");   // стена, дерево, камень, край карты
       else if (dist(k, G.big) < G.big.r + CFG.KISS_HIT_PAD && los(k.x, k.y, G.big.x, G.big.y, seeSolidAt)) { k.done = true; kissHit(k); }   // сквозь стену не попадает
-      else if (k.travel >= CFG.KISS_RANGE) { k.done = true; logEvent("kiss", { who: k.owner, result: "miss" }); emit("burst", { kind: "star", x: k.x, y: k.y, n: 5, color: "#ffd1e3" }); }
+      else if (k.travel >= CFG.KISS_RANGE) kissMiss(k, k.x, k.y, 5, "#ffd1e3");
     }
   }
   G.kisses = G.kisses.filter(k => !k.done);
+}
+// where a hugging kid l hangs: on Dad's back (`back` — the way out of it)
+export function hugSpot(big, l) {
+  const back = big.dir + Math.PI;
+  return { x: big.x + Math.cos(back) * (big.r + l.r + 2), y: big.y + Math.sin(back) * (big.r + l.r + 2), back };
 }
 export function updateHugAnim(dt) {
   for (const l of G.littles) {
     if (l.hugAnim <= 0) continue;
     l.hugAnim -= dt;
-    const back = G.big.dir + Math.PI;
-    l.x = G.big.x + Math.cos(back) * (G.big.r + l.r + 2);
-    l.y = G.big.y + Math.sin(back) * (G.big.r + l.r + 2);
+    const { x, y, back } = hugSpot(G.big, l);
+    l.x = x; l.y = y;
     l.dir = G.big.dir; l.moving = false;
     if (l.hugAnim <= 0) {                  // спрыгивает назад
       l.hugAnim = 0;
@@ -258,7 +267,7 @@ export function spawnItem() {
   for (let k = 0; k < 80; k++) {
     const cx = 1 + Math.floor(rng() * (COLS - 2)), cy = 1 + Math.floor(rng() * (ROWS - 2));
     if (G.blocked[cy * COLS + cx] || (G.tutorialGame && !G.reachable[cy * COLS + cx])) continue;   // SPEC-029: не за изгородь тренировки
-    const p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+    const p = cellCenter(cx, cy);
     if (inSafe(p) || dist(p, G.big) < 90 || G.littles.some(l => dist(l, p) < 50) || G.items.some(it => dist(it, p) < 64) || trickKeepsDadOut(p.x, p.y)) continue;   // SPEC-043: not where a spray or a wave keeps Dad out
     G.items.push({ id: (G.itemSeq = G.itemSeq + 1), kind, x: p.x, y: p.y, t: 0, life: itemLife(kind) });
     return;
@@ -268,7 +277,7 @@ export function spawnItem() {
 function starSpotOk(cx, cy) {
   const i = cy * COLS + cx;
   if (G.blocked[i] || !G.reachable[i]) return false;
-  const p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+  const p = cellCenter(cx, cy);
   if (inSafe(p) || inDanger(p)) return false;
   if (G.dangerZone) {                                      // и не в стенах/дверях дома Большого, и не прямо перед ними
     const m = CFG.STAR_HOUSE_MARGIN * CELL, z = G.dangerZone;
@@ -288,7 +297,7 @@ export function spawnStar(x, y) {
     for (let cy = 0; cy < ROWS; cy++) for (let cx = 0; cx < COLS; cx++) if (starSpotOk(cx, cy)) spots.push([cx, cy]);
     if (!spots.length) return null;
     const [cx, cy] = spots[Math.floor(rng() * spots.length)];
-    p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+    p = cellCenter(cx, cy);
   }
   const s = { id: (G.starSeq = G.starSeq + 1), x: p.x, y: p.y, t: 0, life: CFG.STAR_LIFE };
   G.bonusStars.push(s);
@@ -391,7 +400,7 @@ export function checkContacts() {
       const wants = l.kind === "player" || l.task === "attack";   // боты обнимают только когда сами решили
       if (wants && hugReady(l)) hug(l, Math.atan2(l.y - G.big.y, l.x - G.big.x));
     }
-    else if (pushContact(l, pose) && G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0 && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
+    else if (pushContact(l, pose) && bigCanPush() && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
   }
 }
 // ---------- Спасалка 🩹 (SPEC-007): игрок сразу встаёт там, где он есть — лёжа, по дороге в домик или отдыхая ----------
@@ -424,6 +433,8 @@ export function updateLoseBeat(dt) {
   G.phase = "lost";
   logEvent("lose", {}); logEcon("result", levelResult(false));
 }
+// the level has ended: won, or lost (the Room closes, the sim stops)
+export const gameOver = (g = G) => g.phase === "won" || g.phase === "lost";
 // the loss is on: the beat or the lost game (nothing moves, nothing is pressed)
 export const lossOn = () => G.phase === "loseBeat" || G.phase === "lost";
 // SPEC-067: the win is decided (the last hug's end, Dad's kind walk, the coin rain's wait): nothing that happens to a kid is timed any more
@@ -476,8 +487,7 @@ export function updateDanger(dt) {
   }
 }
 function throwOut(l) {
-  const ex = nearestExit(l), c = freeCellNear(cellIdx(ex.x, ex.y));
-  const p = c === cellIdx(ex.x, ex.y) && !moveSolidAt(ex.x, ex.y) ? ex : { x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL };
+  const p = exitSpot(l);
   l.x = p.x; l.y = p.y; l.kx = 0; l.ky = 0; l.path = []; l.fleeGoal = null;
   l.dangerT = 0; l.dizzy = CFG.DIZZY_TIME; l.moving = false;
   logEvent("thrownOut", { who: l.id });

@@ -10,7 +10,7 @@ import { clearPending, pendingStop, resumeTutorial } from "./tutorial.js";
 
 const ID = "tutorialResume";
 export const resumeDue = () => pendingStop() !== null;
-export const resumeOpen = () => !!document.getElementById(ID);
+const resumeOpen = () => !!document.getElementById(ID);
 export function askTutorialResume() {
   const stop = pendingStop();
   if (resumeOpen() || !stop) return;

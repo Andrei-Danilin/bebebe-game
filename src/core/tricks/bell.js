@@ -6,6 +6,7 @@
 // autopilot freeze in his sight or near him (fx.freeze: 1 warning → tiptoe, 2 ring → stand). Core module.
 import { CFG, TAU } from "../config.js";
 import { emit, logEvent } from "../events.js";
+import { isRunning } from "../hearing.js";
 import { canSee } from "../vision.js";
 import { G } from "../active.js";
 import { NO_HOOKS } from "./kit.js";
@@ -18,8 +19,6 @@ export function bellPhase(t) {
   if (u >= C.every - C.ring - C.warn) return { phase: "warn", left: C.every - C.ring - u };
   return { phase: "idle", left: C.every - C.ring - C.warn - u };
 }
-// a kid who runs: on his feet, moving, faster than a tiptoe
-const runs = l => l.state === "ok" && l.moving && l.speedFrac >= CFG.TIPTOE_MAX;
 // Dad would see l from where he stands if he faced him (the sweep covers every way): the same rules as canSee (house, cloak, bush, walls, range)
 function inSight(l) {
   const b = G.big, d0 = b.dir;
@@ -72,7 +71,7 @@ export const bell = Object.freeze({
     T.fx.mark = "🔔";
     if (b.noPush > 0) return true;                                     // resting after a push he catches nobody (but he still stands and looks round)
     for (const l of G.littles) {
-      if (!runs(l) || l.invuln > 0 || l.dizzy > 0 || !inSight(l)) continue;
+      if (!isRunning(l) || l.invuln > 0 || l.dizzy > 0 || !inSight(l)) continue;
       st.last = { x: l.x, y: l.y };
       if (!st.spotted[l.id]) {
         st.spotted[l.id] = true;

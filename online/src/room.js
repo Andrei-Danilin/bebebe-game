@@ -14,9 +14,9 @@ import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
 import { Attachments, DO_ERRORS, TokenBucket, WriteGate, hookThrows, sha256Hex, testNum } from "./limits.js";
 import { log } from "./log.js";
-import { canHost, levelOpenOnMap, levelSignature, mapAfterGain } from "../../src/core/index.js";
+import { canHost, gameOver, levelOpenOnMap, levelSignature, mapAfterGain, slotName } from "../../src/core/index.js";
 import { INPUT_PREFIX, OWNER_TYPES, PROTOCOL, compatVerdict, errorMsg, parseClientMessage, serverCompat } from "./protocol.js";
-import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceLoss, forceWin, foundEvents, gearBack, humanGone, humanJoined, feedInput, findFreed, findJoined, isOver, lagCompensate, makeGame, pinPlay, resultsOf, seqCeiling, slotName, snapshotOf, snapshotText, stepGame, warpToFind } from "./sim.js";
+import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceLoss, forceWin, foundEvents, gearBack, humanGone, humanJoined, feedInput, findFreed, findJoined, lagCompensate, makeGame, pinPlay, resultsOf, seqCeiling, snapshotOf, snapshotText, stepGame, warpToFind } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
@@ -691,7 +691,7 @@ export class Room extends DurableObject {
       this.metrics.steps++;
       if (performance.now() - t0 > CFG.ONLINE.SLOW_STEP_MS) this.metrics.slow++;   // a step over 8 ms is counted (the clock only moves between events in Workers, so this is best-effort there)
       this.tick++;
-      if (isOver(this.game)) { this.endPlay(true).catch(() => log("sim_error")); return; }
+      if (gameOver(this.game)) { this.endPlay(true).catch(() => log("sim_error")); return; }
       if (this.tick % SNAP_EVERY === 0) this.sendSnapshots();
     }
   }

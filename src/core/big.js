@@ -63,11 +63,13 @@ function newGoal() {
   if (dist(q, G.big) >= 2 * CELL) p = q;
   return p;
 }
+// stands and looks around for `time` s, turning either way. The caller draws `time` first, then the side
+function lookAround(time) { G.big.state = "look"; G.big.timer = time; G.big.lookSign = rng() < 0.5 ? -1 : 1; }
 // блаш идёт; true — он кончился и Большой уже повернулся (к тому, кто бросил поцелуй, и в погоню; SPEC-111: напуганный змейкой никого не бросал — просто осматривается)
 function blushStep(dt) {
   G.big.blush = Math.max(0, G.big.blush - dt);
   if (G.big.blush > 0 || G.big.slip > 0 || G.big.stun > 0) return false;
-  if (G.big.blushBy < 0) { G.big.state = "look"; G.big.timer = rand(1, 2); G.big.lookSign = rng() < 0.5 ? -1 : 1; G.big.path = []; return true; }
+  if (G.big.blushBy < 0) { lookAround(rand(1, 2)); G.big.path = []; return true; }
   const th = G.littles[G.big.blushBy] || G.littles[0];
   G.big.state = "chase"; G.big.lastSeen = { x: th.x, y: th.y };
   G.big.dir = Math.atan2(th.y - G.big.y, th.x - G.big.x); G.big.path = [];
@@ -86,7 +88,7 @@ export function updateBig(dt) {
   if (G.big.blush > 0) return;                             // стоит красный и никого не толкает
   if (G.big.pushCd > 0) {
     G.big.pushCd -= dt;
-    if (G.big.pushCd <= 0) { G.big.state = "look"; G.big.timer = Math.max(0.5, G.big.noPush); G.big.lookSign = rng() < 0.5 ? -1 : 1; }
+    if (G.big.pushCd <= 0) lookAround(Math.max(0.5, G.big.noPush));
     return;
   }
 
@@ -126,9 +128,9 @@ export function updateBig(dt) {
       learnBlocked();
       const p = reachableGoal(G.big.lastSeen.x, G.big.lastSeen.y), same = p.x === G.big.lastSeen.x && p.y === G.big.lastSeen.y;
       G.big.lastSeen = p; G.big.path = []; G.big.repath = 0; unstuck();
-      if (same) { G.big.state = "look"; G.big.timer = rand(1.5, 2.5); G.big.lookSign = rng() < 0.5 ? -1 : 1; return; }   // уже была ближайшей достижимой — осмотрелся и дальше
+      if (same) { lookAround(rand(1.5, 2.5)); return; }   // уже была ближайшей достижимой — осмотрелся и дальше
     }
-    if (!G.big.moving || dist(G.big, G.big.lastSeen) < 10) { G.big.state = "look"; G.big.timer = rand(1.5, 2.5); G.big.lookSign = rng() < 0.5 ? -1 : 1; }
+    if (!G.big.moving || dist(G.big, G.big.lastSeen) < 10) lookAround(rand(1.5, 2.5));
     return;
   }
   if (G.big.state === "look") {
@@ -152,6 +154,6 @@ export function updateBig(dt) {
     G.big.goal = newGoal(); G.big.path = []; G.big.repath = 0; unstuck();   // patrolT идёт дальше: время прогулки то же
   }
   if (!G.big.moving || dist(G.big, G.big.goal) < ARRIVE || G.big.patrolT <= 0) {
-    G.big.state = "look"; G.big.timer = rand(1, 2.2); G.big.lookSign = rng() < 0.5 ? -1 : 1; G.big.goal = null;
+    lookAround(rand(1, 2.2)); G.big.goal = null;
   }
 }

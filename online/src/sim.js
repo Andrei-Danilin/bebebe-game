@@ -3,9 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
-
-export const slotName = i => "p" + (i + 1);
+import { CFG, FULL, clamp, freeFind, joinFind, catchUpStep, cellCenter, moveSolidAt, spawnStar, actionPay, paySum, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, slotName, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 // a kid's gear as the core's slot and Little One fields (a missing field is none)
 const gearFields = g => ({ glove: g.glove === "none" ? null : g.glove ?? null, gloveCharges: g.gloveCharges ?? 0, kisses: g.kisses ?? 0, kits: g.kits ?? 0 });
@@ -65,7 +63,7 @@ export const findFreed = (game, i) => withGame(game, () => freeFind(slotName(i))
 // snapshot). So the Room moves the kid by acknowledged steps ONLY: when the queue runs dry (a client with slow frames sends its steps in bursts) he stands still — a stick
 // held on the Room past what the client has stepped would be movement the client cannot replay (a 250 ms frame gap made a 30 px error: SPEC-013 step 6). A queue longer than
 // MAX_QUEUE steps (half a second: a long network burst) drops its oldest steps, which count as consumed (a runaway client does not build a delay for ever).
-export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
+const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
   constructor(maxQueue = INPUT_MAX_QUEUE) {
     this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.played = 0;
@@ -194,7 +192,6 @@ export function feedInput(game, i, q, adapt = CFG.ONLINE.QUEUE_ADAPT > 0) {
 }
 
 export const stepGame = (game, dt = CFG.STEP) => step(game, dt);
-export const isOver = game => game.phase === "won" || game.phase === "lost";   // SPEC-110: a lost level (the team's 3rd rest) ends the room's game too
 
 // ---------- snapshots ----------
 // the encoders are core/snapshot.js (the client decodes with the same file); the Room adds the events and each client's ackSeq
@@ -285,7 +282,7 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   }
   if (ownerSlot !== null) owner = { slot: ownerSlot, hash: play.hash, gain, opened, entitlement, split };
   const results = slots.map(i => {
-    const pay = payOf(i), actions = Object.values(pay).reduce((x, y) => x + y, 0), m = base(i), starCoins = statsOf(i).starCoins;
+    const pay = payOf(i), actions = paySum(pay), m = base(i), starCoins = statsOf(i).starCoins;
     const line = (reason, amount) => (amount > 0 ? [{ reason, amount }] : []), part = (reason, amount) => (amount ? [{ reason, amount }] : []);
     const actionLines = ACTION_LINES.flatMap(r => line(r, pay[r])), actionParts = ACTION_LINES.flatMap(r => part(r, pay[r]));
     const actionCoins = Object.fromEntries(ACTION_LINES.filter(r => r === "hugs" || pay[r]).map(r => [r, pay[r]]));   // (the hugs always, the others when not 0)
@@ -340,7 +337,7 @@ export function dropStar(game, slot, { dx = 0, dy = 0 } = {}) {
 export function warpToFind(game, slot) {
   const f = game.find, l = game.littles[slot];
   if (!f || !l || !f.parts || f.parts[slotName(slot)] !== "open") return false;
-  Object.assign(l, { x: (f.cell.x + 0.5) * CELL, y: (f.cell.y + 0.5) * CELL, state: "ok", dizzy: 0, hugAnim: 0 });
+  Object.assign(l, { ...cellCenter(f.cell.x, f.cell.y), state: "ok", dizzy: 0, hugAnim: 0 });
   return true;
 }
 export function forceWin(game, spec = {}) {

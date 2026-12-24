@@ -1,5 +1,6 @@
 // SPEC-011: the level layouts (walls, the Big One's house, the layout of each level type). Core module.
 import { CFG, COLS, ROWS } from "../config.js";
+import { shuffle } from "../util.js";
 
 // =====================================================================
 //  ГЕНЕРАТОР УРОВНЕЙ (по рисунку: домик маленьких, дом Большого,
@@ -96,7 +97,6 @@ function emitWalls(items, occ, wall, kind) {
   }
   for (let k = 0; k < COLS * ROWS; k++) if (wall[k]) occ[k] = 1;
 }
-const shuffle = (rng, a) => { for (let k = a.length - 1; k > 0; k--) { const r = Math.floor(rng() * (k + 1)); [a[k], a[r]] = [a[r], a[k]]; } return a; };
 const genTree = rng => (x, y) => ({ t: "tree", x, y, v: rng() < 0.6 ? "pine" : "round", s: 0.9 + rng() * 0.25 });
 const genRock = rng => (x, y) => ({ t: "rock", x, y, s: 0.9 + rng() * 0.3 });
 const genBush = (x, y) => ({ t: "bush", x, y });
@@ -160,16 +160,14 @@ function mazeLayout(lc) {
     plazas.push({ i, j, x: x0(i), y: y0(j), w: x1(i + 1) - x0(i) + 1, h: y1(j + 1) - y0(j) + 1 });
   }
   // идеальный лабиринт
-  const order = edges.filter(e => !e.open);
-  for (let k = order.length - 1; k > 0; k--) { const r = Math.floor(rng() * (k + 1)); [order[k], order[r]] = [order[r], order[k]]; }
+  const order = shuffle(rng, edges.filter(e => !e.open));
   for (const e of order) join(e);
   // тупики: обычный модуль с одним проходом
   const deg = m => dg[m];
   const deadList = () => { const r = []; for (let m = 0; m < N; m++) if (!home[m] && !plaza[m] && deg(m) === 1) r.push(m); return r; };
   const dead = deadList();
   const before = dead.length, target = Math.floor(before * CFG.MAZE_DEAD_ENDS);
-  for (let k = dead.length - 1; k > 0; k--) { const r = Math.floor(rng() * (k + 1)); [dead[k], dead[r]] = [dead[r], dead[k]]; }
-  for (const m of dead) {
+  for (const m of shuffle(rng, dead)) {
     if (deadList().length <= target) break;
     if (deg(m) !== 1) continue;
     const closed = edges.filter(e => !e.open && (e.a === m || e.b === m));

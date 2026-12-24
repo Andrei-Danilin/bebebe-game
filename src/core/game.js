@@ -3,7 +3,7 @@
 import { CFG, COLS, FH, FW, ROWS, WORLDS } from "./config.js";
 import { emit } from "./events.js";
 import { hooks } from "./hooks.js";
-import { newRng, rand } from "./util.js";
+import { newRng, rand, slotName } from "./util.js";
 import { autoDecide } from "./autopilot.js";
 import { updateBig, updateBigPlayer } from "./big.js";
 import { updateBots } from "./bots.js";
@@ -18,7 +18,7 @@ import { applyTutorialMap, practiceOf, stockOf, tutorialSetup, updateTutorial } 
 import { updateRain } from "./rain.js";
 import { initSecrets, updateSecrets } from "./secrets.js";
 import { placeSnake, updateSnake } from "./snake.js";
-import { checkContacts, finishWin, lossOn, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateLoseBeat, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
+import { checkContacts, finishWin, gameOver, lossOn, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateLoseBeat, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
 import { calmTrick, initTrick, stepTrick } from "./tricks/index.js";
 import { updateShots } from "./worlditems.js";
 import { canAct } from "./world.js";
@@ -123,7 +123,7 @@ export const newInput = () => ({ mx: 0, my: 0, kiss: false, kit: false, act: fal
 // SPEC-012: the Little One slots of a game — the given ones (players and bots, in their order; at most teamSize()), then
 // bots up to teamSize(): { slot: "bot<k>", kind: "bot" }. A slot without kind is a player.
 /** @param {Slot[]} slots @returns {Slot[]} */
-export function fillSlots(slots) {
+function fillSlots(slots) {
   const team = teamSize(), out = slots.filter(s => s.slot !== "big").slice(0, team).map(s => ({ kind: "player", ...s }));
   let k = out.filter(s => s.kind === "bot").length;
   while (out.length < team) out.push({ slot: "bot" + ++k, kind: "bot" });
@@ -160,7 +160,7 @@ export function setSlotKind(g, i, kind, data = {}) {
 // только носит. Не чистая: тянет игровой rng() (те же вызовы в том же порядке, что раньше). Тренировка (tutorialGame) строит свою
 // карту и сценарий. В конце — hooks.rebuild (клиент строит 3D)
 /** @param {string} world @param {number} n @param {Slot[]} slots */
-export function buildGame(world, n, slots) {
+function buildGame(world, n, slots) {
   G.world = world; G.level = n; G.phase = "play";
   if (G.tutorialGame) applyTutorialMap(); else loadLevel(world, n);   // SPEC-029: тренировка — своя карта
   G.littles = [];
@@ -210,7 +210,7 @@ export function createGame(opts = {}) {
   const g = newGame(opts);
   if (opts.keep) Object.assign(g, opts.keep);
   if (opts.practice !== undefined) { g.practice = practiceOf(opts.practice); g.tutorialGame = g.practice ? g.practice.step : 0; }
-  const slots = opts.slots || Array.from({ length: opts.players ?? 1 }, (_, i) => ({ slot: "p" + (i + 1), kind: "player" }));
+  const slots = opts.slots || Array.from({ length: opts.players ?? 1 }, (_, i) => ({ slot: slotName(i), kind: "player" }));
   withGame(g, () => { buildGame(g.world, g.level, slots); prepareScratch(); });
   return g;
 }
@@ -324,6 +324,6 @@ export function update(dt) {
 // stepFn — один шаг (по умолчанию update; клиент даёт свой stepGame: ввод, эффекты и их таймеры — как в игре)
 export function simRun(seconds, dt = CFG.STEP, stepFn = update) {
   const n = Math.round(seconds / dt);
-  for (let i = 0; G.phase !== "won" && G.phase !== "lost" && (i < n || G.pendingWin > 0 || G.phase === "rain" || G.phase === "loseBeat"); i++) stepFn(dt);   // SPEC-022: начатая победа (обнимашка, дорога домой) доигрывается; SPEC-051: и монетный дождь
-  return { ended: G.phase === "won" || G.phase === "lost", win: G.phase === "won" && !G.tutorialGame, lost: G.phase === "lost", time: G.stats.time };   // SPEC-110: a lost game ends too   // SPEC-029: a practice game ends without a win screen
+  for (let i = 0; !gameOver() && (i < n || G.pendingWin > 0 || G.phase === "rain" || G.phase === "loseBeat"); i++) stepFn(dt);   // SPEC-022: начатая победа (обнимашка, дорога домой) доигрывается; SPEC-051: и монетный дождь
+  return { ended: gameOver(), win: G.phase === "won" && !G.tutorialGame, lost: G.phase === "lost", time: G.stats.time };   // SPEC-110: a lost game ends too   // SPEC-029: a practice game ends without a win screen
 }

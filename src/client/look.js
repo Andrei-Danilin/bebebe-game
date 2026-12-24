@@ -100,7 +100,7 @@ export const LOOK = {
   // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js), UI px на компьютере, phone* — CSS px; card* — карточка ребёнка, toast — сек
   ONLINE_UI: { updateW: 280, phoneUpdateW: 260, updateGap: 16, phoneUpdateGap: 8, barH: 22, phoneBarH: 16, tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
     codeH: 66, phoneCodeH: 46, cardGap: 8, cardLine: 3, cardR: 14, card: "#fffdf5", cardOwner: "#fef3c7", cardYou: "#16a34a", cardBot: "#e2e8f0", ink: "#3d2b1f", soft: "#64748b", pill: "#ffffff", banner: "#fde68a",
-    cardMinH: 88, preview: 0.9, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
+    preview: 0.9, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
     // ping badge, name row of the lobby, smallest text on a computer
     badgeW: 76, phoneBadgeW: 64, badgeH: 22, phoneBadgeH: 18, badgeSize: 14, badgeX: 6, badgeY: 10, phoneBadgeY: 52, badgePad: 8,
     pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
@@ -111,7 +111,7 @@ export const LOOK = {
     // SPEC-063: a kid's slot = picture area + name band: strip — width kept free for the owner's ✕, mark* — crown and bot badge
     slot: { pad: 4, gap: 2, lineK: 1.2, picMin: 24, strip: 36, phoneStrip: 44, markPic: 0.2, markMin: 14 },
     // SPEC-063: the two steps of the room: bigCode — room code on step 2, chip* — the small level card, faces* — friends' faces
-    room: { bigCode: 62, phoneBigCode: 34, codeH: 76, phoneCodeH: 46, chipH: 46, phoneChipH: 40, chipW: 200, phoneChipW: 150, hintRows: 2, rowGap: 10, phoneRowGap: 4, faces: 34, phoneFaces: 30, faceOverlap: 0.25, facesMax: 4,
+    room: { bigCode: 62, phoneBigCode: 34, codeH: 76, phoneCodeH: 46, chipH: 46, phoneChipH: 40, chipW: 200, phoneChipW: 150, rowGap: 10, phoneRowGap: 4, faces: 34, phoneFaces: 30, faceOverlap: 0.25, facesMax: 4,
       titleW: 0.38, chipPic: 0.8, chipPad: 6, smallCode: 18, phoneSmallCode: 14 },
     // the host's map cells: fractions of a chip / cell side; ref — side the icon nudge is measured against; SPEC-050: boss face, "done" stamp
     map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.44, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44, markAtX: 0.14, markAtY: 0.14, markSize: 0.28, stampSize: 0.28 } },
@@ -271,13 +271,13 @@ export const LOOK = {
   // SPEC-020: цвета play / ok / storyBtn / shop / back / icon / nav / dice (и map.ring, PAPER.offBtn) — ещё и роли кнопок: по цвету выбирается бумажная кнопка (PAPER_BTN); новый цвет — рисунок кодом
   // frame — карточка меню (компьютер); home / phoneHome — главный экран (desk UI px / phone CSS px); story / scene — экраны истории
   MENU_LOOK: { card: "rgba(255,250,235,.96)", cardLine: 5, title: "#ffcf33", pill: "#ffffff", badge: "#f6f0e1", blue: "#3b82f6", pillLine: 3, ink: "#3d2b1f",
-    locked: "#e5e7eb", lockedInk: "#64748b", lockedVeil: "rgba(226,232,240,.7)", play: "#16a34a", storyBtn: "#ec4899", shop: "#f59e0b", icon: "#cbd5e1", back: "#64748b",
+    locked: "#e5e7eb", lockedInk: "#64748b", play: "#16a34a", storyBtn: "#ec4899", shop: "#f59e0b", icon: "#cbd5e1", back: "#64748b",
     nav: "#94a3b8", ok: "#22c55e", alt: "#22c55e", tabOn: "#f59e0b", tabOff: "#cbd5e1", type: "#7c3aed", dim: "rgba(20,30,25,.45)", panel: "#ffffff",
     friends: "#a78bfa", friendsTitle: "#8b5cf6", dice: "#fbbf24", note: "#64748b", lockNote: "#b45309", soft: "#475569", bigInk: "#9b2c3a",
     frame: { w: 880, y: 26, h: 590, r: 30, B: 50, edge: 20, coinsW: 96 },   // SPEC-074: на компьютере вкладки магазина — от edge слева до плашки монеток (coinsW) у правого edge
     tabRow: { y: 41, h: 46 },   // SPEC-089: tab row of the Character screen on a computer (UI px): top and height; the page under it starts a button gap below
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
-      playH: 84, subH: 62, iconW: 56, langW: 100, exitW: 152, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
+      playH: 84, subH: 62, iconW: 56, langW: 100, exitW: 152, musicIcon: { line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
       btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 (придумал Claude): значок — от левого края кнопки на btnIconGap × высоты, размер btnIcon × высоты; надпись не ближе btnLabelGap
     phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82, exitW: 134 },
     // SPEC-078: computer rows — deskPanelH — 3D window height, plateH — plate saying what earns a locked accessory; phone: bigK — Big One's window
@@ -320,7 +320,7 @@ export const LOOK = {
   BANNER_REPEAT: 1,          // сек — перезапуск раньше этого после прошлой надписи её не показывает
   // SPEC-076 / 078 / 081: ALBUM_LOOK (ui/character/album.js) — cols × rows — слоты страницы, tilt — наклон слота, big* — карточка наклейки; strip / reward* — полоса наград; book* — карточки Книги; phone — числа телефона
   // RAIN_LOOK (SPEC-051; вид придумал Claude): монетный дождь после босса — banner / count* — надписи (desk UI px, phone* CSS px), fall — сек падения монетки, coin / thick / seg — монетка, plateH — плашка «🪙 N»
-  ALBUM_LOOK: { cols: 3, rows: 2, gap: 10, pad: 12, headGap: 8, strip: 46, dots: 15, rewardPic: 0.8, picGap: 4, newW: 0.2, needW: 0.14, stickerK: 0.8, tilt: [-0.07, 0.05, -0.04, 0.06, -0.05, 0.03], tape: 0.42, tapeSink: 0.04, gift: 1.7, paperCut: [0.2, 0.3, 0.3, 0.4], silhouette: "#6b7280", label: 16, stamp: 0.9, stampTilt: -0.2, stampColor: "#facc15", dotsMin: 6, lineGap: 8, lineH: 0.8,
+  ALBUM_LOOK: { cols: 3, rows: 2, gap: 10, pad: 12, headGap: 8, strip: 46, dots: 15, rewardPic: 0.8, picGap: 4, newW: 0.2, needW: 0.14, stickerK: 0.8, tilt: [-0.07, 0.05, -0.04, 0.06, -0.05, 0.03], tape: 0.42, tapeSink: 0.04, gift: 1.7, paperCut: [0.2, 0.3, 0.3, 0.4], silhouette: "#6b7280", label: 16, stamp: 0.9, stampTilt: -0.2, stampColor: "#facc15", lineGap: 8, lineH: 0.8,
     bookCols: 4, bookRows: 3, bookPic: 0.38, bookCorner: 0.5, bookLines: 4, bookGap: 0.14, bookMark: 0.6, bookCardR: 0.12, bookCard: "#fffdf5", bookLine: "#bfdbfe", bookEdge: "#7c2d12",
     page: "#fffdf5", pageR: 16, pageLine: 3, dot: { r: 9, fill: "#ef4444", ring: "#ffffff", w: 2 }, big: 0.8, bigH: 1.05, bigW: 520,
     phone: { gap: 6, pad: 6, headGap: 4, strip: 44, dots: 11, label: 12, bookPic: 0.24, dot: { r: 6, fill: "#ef4444", ring: "#ffffff", w: 1.5 }, bigW: 440 } },

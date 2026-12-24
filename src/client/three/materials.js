@@ -152,7 +152,8 @@ export let groundTex;   // set by initMaterials()
 // SPEC-021: бумажное зерно поверх 3D — картинка делается один раз (canvas, своя случайность с зерна), LOOK.PAPER_GRAIN включает.
 // Рисуется последним в той же 3D-сцене: прямоугольник на весь экран, умножение цвета (MultiplyBlending) — под 2D-интерфейсом.
 // (Слой CSS mix-blend-mode: multiply поверх WebGL стоил на телефоне ~+20 % времени кадра — смешивание в композиторе.)
-export let paperMade = 0, paperOn = false;
+export let paperMade = 0;
+let paperOn = false;
 export const paperU = { uTex: { value: null }, uTile: { value: LOOK.PAPER_GRAIN_LOOK.size }, uAlpha: { value: LOOK.PAPER_GRAIN_LOOK.alpha } };
 export const paperMat = new THREE.ShaderMaterial({ uniforms: paperU, transparent: true, depthTest: false, depthWrite: false,
   blending: THREE.MultiplyBlending, premultipliedAlpha: true,

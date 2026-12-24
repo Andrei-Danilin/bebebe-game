@@ -393,7 +393,7 @@ Rows shrink to fit (never below the smallest text). There is no reset here (it i
 
 Every colour and size of the menu code is in one object (`look.js`; desktop UI px, phone CSS px; a test forbids a key twice). Groups:
 
-- **Colours**: `card`, `cardLine`, `title`, `pill`, `pillLine`, `ink`, `locked`, `lockedInk`, `lockedVeil`, `play` (green), `storyBtn` (the Story / 📖 buttons; pink), `shop`, `icon`, `back`, `nav`, `ok`, `alt` (2 players), `tabOn` / `tabOff`, `type`, `dim`, `panel`, `friends` / `friendsTitle`, `dice`, `reset` / `armed`, `note`, `lockNote`, `soft`, `bigInk`.
+- **Colours**: `card`, `cardLine`, `title`, `pill`, `pillLine`, `ink`, `locked`, `lockedInk`, `play` (green), `storyBtn` (the Story / 📖 buttons; pink), `shop`, `icon`, `back`, `nav`, `ok`, `alt` (2 players), `tabOn` / `tabOff`, `type`, `dim`, `panel`, `friends` / `friendsTitle`, `dice`, `reset` / `armed`, `note`, `lockNote`, `soft`, `bigInk`.
 - **`frame`**: the desktop menu card (see `menuFrame`); `edge` / `coinsW`: the Character tab row runs from `edge` at the left to the coin plate of width `coinsW` at the right edge.
 - **`home`** (desktop home: the fallback card, logo-less title size, column share / width, margins, gaps, button heights and sizes, corner icons, `exitW` the app's exit button) and `phoneHome` (the same in CSS px).
 - **`progress`** (the Progress page: desktop top / bottom, column widths and shares, row heights, text sizes; `phone` the same in CSS px) and `wardrobe` (`preview` phone preview box, desktop `colBottom`, `rowY`, `rowH`).

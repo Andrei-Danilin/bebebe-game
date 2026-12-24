@@ -14,7 +14,7 @@ import { canSee, inCone, isPrey } from "./vision.js";
 import { los, moveSolidAt, seeSolidAt } from "./world.js";
 import { G } from "./active.js";
 
-export const LAUNCH_KINDS = Object.freeze(["football", "plane", "snowball"]);   // run into them: they fly
+const LAUNCH_KINDS = Object.freeze(["football", "plane", "snowball"]);   // run into them: they fly
 export const WORLD_KINDS = Object.freeze([...LAUNCH_KINDS, "watermelon", "cupcake"]);
 const bossMul = () => (G.big.boss ? CFG.WORLD_ITEMS.bossMul : 1);
 // Dad may be affected: not walking home kind, not lying or shocked already, never in a practice game

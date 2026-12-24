@@ -11,9 +11,8 @@ import { inSafe, los, seeSolidAt } from "../world.js";
 import { G } from "../active.js";
 import { NO_HOOKS } from "./kit.js";
 
-// the print's age (s) and how much of it is left (1 → 0)
+// the print's age (s)
 export const printAge = (T, p) => T.t - p.t;
-export const printLeft = (T, p) => Math.max(0, 1 - printAge(T, p) / CFG.TRICKS.footprints.life);
 
 export const footprints = Object.freeze({
   name: "footprints", ...NO_HOOKS,

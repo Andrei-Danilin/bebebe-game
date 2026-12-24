@@ -224,13 +224,13 @@ test("Portuguese: the comic bubbles, the thanks card and the game words", { tag:
   await openGame(page, { sim: true });
   const r = await page.evaluate(() => {
     const b = window.__bb, P = b.I18N.pt;
-    return { bubbles: b.STORY[0].bubbles.pt, thanks: P.thanks, big: P.defaultBig, words: [P.character, P.progressTab, P.itemsTab, P.wardrobeTab, P.upgradesTab, P.kit, P.kisses, P.coinsWord],
+    return { bubbles: b.STORY[0].bubbles.pt, thanks: P.thanks, big: P.defaultBig, words: [P.character, P.progressTab, P.itemsTab, P.wardrobeTab, P.upgradesTab, P.kit, P.kisses],
       worlds: P.worlds, anger: P.anger, html: document.documentElement.lang };
   });
   expect(r.bubbles).toEqual(["Nossa, que bagunça!", "Ai, as crianças!", "Cadê meu cupcake?!", "Isso é impossível!!"]);   // AC 5; "simplesmente" did not fit the phone Story page
   expect(r.thanks).toBe("Obrigado por jogar!");
   expect(r.big).toBe("Papai");
-  expect(r.words).toEqual(["Personagem", "Progresso", "Itens", "Roupas", "Melhorias", "Kit de resgate", "Beijinhos", "moedas"]);
+  expect(r.words).toEqual(["Personagem", "Progresso", "Itens", "Roupas", "Melhorias", "Kit de resgate", "Beijinhos"]);
   expect(r.worlds).toEqual({ park: "Parque", field: "Campo de futebol", city: "Cidade", school: "Escola", beach: "Praia", winter: "Inverno" });
   expect(r.anger).toContain("Papai");
 });

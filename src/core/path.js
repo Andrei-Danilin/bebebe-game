@@ -56,13 +56,17 @@ function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
   return Math.hypot(px - ax - dx * t, py - ay - dy * t);
 }
+// is there a spot on the straight way from e to (x, y), sampled at every fifth of it, where hit(x, y) holds
+function onWay(e, x, y, hit) {
+  for (let t = 0.2; t <= 1.001; t += 0.2) if (hit(e.x + (x - e.x) * t, e.y + (y - e.y) * t)) return true;
+  return false;
+}
 function clearTo(e, x, y, avoidCone) {
   if (!losWide(e.x, e.y, x, y, e.r - 1, e.isBig ? moveSolidBigAt : moveSolidAt)) return false;
   // лежащий друг на отрезке — не прямо (кроме самой цели: к нему идут, поиск начинается у него)
   if (e.isBig && wallOn() && G.littles.some(l => l.state === "down" && Math.hypot(l.x - x, l.y - y) >= e.r + l.r && segDist(l.x, l.y, e.x, e.y, x, y) < e.r + l.r)) return false;
-  if (!e.isBig && G.trick) for (let t = 0.2; t <= 1.001; t += 0.2) if (trickKidCost(e.x + (x - e.x) * t, e.y + (y - e.y) * t)) return false;   // SPEC-042: not straight through a wave: A* goes round
-  if (avoidCone && G.big.stun <= 0 && G.big.blush <= 0) for (let t = 0.2; t <= 1.001; t += 0.2) if (inCone(e.x + (x - e.x) * t, e.y + (y - e.y) * t)) return false;
-  return true;
+  if (!e.isBig && G.trick && onWay(e, x, y, trickKidCost)) return false;   // SPEC-042: not straight through a wave: A* goes round
+  return !(avoidCone && G.big.stun <= 0 && G.big.blush <= 0 && onWay(e, x, y, inCone));
 }
 // Куда идти к цели (gx, gy): сама цель, если путь прямой, иначе следующая точка пути A*. e.path/e.repath — память пути;
 // repathIn — через сколько пересчитать (боты и Большой — случайно; автопилот — своё число, игровой rng() не трогает)

@@ -12,7 +12,7 @@ import { G } from "./active.js";
 // it is full instead of splicing the whole log down at every event. After a wrap the array is not in time order: orderedEvents(g) is (the
 // __bb.events getter and the balance report read that); a reader that counts from a point on (perSlotCounts) asks eventsSince. The cap is read at each push (tests change it).
 /** @param {{ events: GameEvent[], eventsHead: number, eventSeq?: number }} g @param {GameEvent} e */
-export function pushEvent(g, e) {
+function pushEvent(g, e) {
   const max = CFG.EVENT_LOG_MAX, ev = g.events;
   g.eventSeq = (g.eventSeq ?? 0) + 1;                        // SPEC-077: how many events this game object has pushed in all (a KEEP of the client's last game does not carry it) — a reader keeps the count and asks eventsSince for the new ones
   if (ev.length > max) { const keep = orderedEvents(g).slice(ev.length - max + 1); ev.length = 0; g.eventsHead = 0; ev.push(...keep); }   // the cap was lowered
@@ -51,7 +51,7 @@ export function logEvent(type, data) {
   return e;
 }
 // событие игры в тренировке 2 → флаг сделанного для подсказок: предмет взял игрок, папа поскользнулся, спасалка игрока
-export function tutorialNote(e) {
+function tutorialNote(e) {
   const p = G.littles[0];
   if (e.type === "item" && e.who === p.id) G.tut.did[1] = true;
   else if (e.type === "slip") G.tut.did[2] = true;

@@ -10,6 +10,8 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** the distance from a point to a rectangle { x, y, w, h } (0 inside it) */
 export const distToRect = (p, r) => dist(p, { x: clamp(p.x, r.x, r.x + r.w), y: clamp(p.y, r.y, r.y + r.h) });
+/** the slot id of the player or room seat i: p1 … */
+export const slotName = i => "p" + (i + 1);
 // SPEC-096: the mean and the standard deviation of a list of numbers ({ mean: 0, sd: 0 } for an empty one): the panel's jitter, the interpolation delay's spread
 export const meanSd = (a) => {
   const mean = a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
@@ -69,10 +71,12 @@ export const newRng = n => ({ s: seedOf(n), draws: 0 });
 export function seedRandom(n, st = G.rng) { st.s = seedOf(n); }
 export const rand = (a, b) => a + rng() * (b - a);
 export const vrand = (a = 0, b = 1) => a + Math.random() * (b - a);
+/** Fisher–Yates in place; draws rnd() a.length - 1 times @template T @param {() => number} rnd @param {T[]} a @returns {T[]} */
+export const shuffle = (rnd, a) => { for (let k = a.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [a[k], a[r]] = [a[r], a[k]]; } return a; };
 export const normAng = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 export const angDiff = (a, b) => Math.abs(normAng(b - a));
 export const turnToward = (cur, target, step) => { const d = normAng(target - cur); return Math.abs(d) <= step ? target : cur + Math.sign(d) * step; };
-// one step of mulberry32 on a stream's state (the same numbers as mulberry32(seed))
+// one step of mulberry32 on a stream's state
 function rngStep(st) {
   let a = st.s | 0; a = a + 0x6D2B79F5 | 0; st.s = a;
   let t = Math.imul(a ^ a >>> 15, 1 | a);
@@ -80,12 +84,8 @@ function rngStep(st) {
   return ((t ^ t >>> 14) >>> 0) / 4294967296;
 }
 export function mulberry32(a) {
-  return function () {
-    a |= 0; a = a + 0x6D2B79F5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
+  const st = { s: a };
+  return () => rngStep(st);
 }
 // Other modules change this module's state only through these setters (live bindings are read-only there)
 export function setStrictRng(v) { return (strictRng = v); }

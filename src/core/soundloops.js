@@ -9,7 +9,7 @@ import { inDanger } from "./world.js";
 import { G } from "./active.js";
 
 /** the loop sounds, in the order wantedLoops lists them */
-export const LOOP_NAMES = Object.freeze(["rescue_loop", "dizzy", "danger_tick", "run_steps", "tiptoe_steps"]);
+const LOOP_NAMES = Object.freeze(["rescue_loop", "dizzy", "danger_tick", "run_steps", "tiptoe_steps"]);
 
 /**
  * The loops that should sound now:

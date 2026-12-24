@@ -68,7 +68,7 @@ Part of the code map: [architecture.md](../architecture.md).
   - a downed friend no bot is closer to (unless the Big One is dangerous and near him);
   - a bonus star or a non-banana item within reach while he can't see it (a world item is not a pickup for it, see [World items](#world-items));
   - his back (`backPoint`): from far along a path around his view, near and in front of him circling sideways.
-  - `bigDangerous()` = no stun, slip, blush, `pushCd` or `noPush`.
+  - `bigCanPush()` = no stun, slip, blush, `pushCd` or `noPush`.
   - Kit: when it can use one and has waited `kitWait` s unhelped (or is already limping or resting). Kiss: facing him, in range, line of sight, he can be blushed.
   - It tiptoes (`autoMove` length at most `TIPTOE_MULT`) while `autoTiptoe(l)` (see [Tiptoe and hearing](#tiptoe-and-hearing)).
 - **reckless** (`autoGoalReckless`): straight to his back, no hiding, no rescues, no buttons; always runs.

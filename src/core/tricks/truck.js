@@ -5,6 +5,7 @@
 // from Dad (query.js trickHideSpot). Core module.
 import { CELL, CFG, COLS, ROWS } from "../config.js";
 import { emit, logEvent } from "../events.js";
+import { shuffle } from "../util.js";
 import { G } from "../active.js";
 import { NO_HOOKS } from "./kit.js";
 
@@ -51,7 +52,7 @@ function walkLoop(ok, rng, minLoop, maxLoop, tries, budgetMax) {
   for (let k = 0; k < ok.length; k++) if (ok[k]) free.push(k);
   if (!free.length) return null;
   const WALK = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // (its own order: the seeded picks index it)
-  const order = () => { const o = [0, 1, 2, 3]; for (let k = 3; k > 0; k--) { const m = Math.floor(rng() * (k + 1)); [o[k], o[m]] = [o[m], o[k]]; } return o; };
+  const order = () => shuffle(rng, [0, 1, 2, 3]);
   for (let t = 0; t < tries; t++) {
     const start = free[Math.floor(rng() * free.length)], seen = new Uint8Array(ok.length), path = [start], pick = [order()];
     let budget = budgetMax;

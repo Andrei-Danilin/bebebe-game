@@ -3,8 +3,8 @@
 // Worker (`wrangler dev --local`) with the test hook `_win` ({ rain: [coins per kid], rainNow }).
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { CFG, REWARD, decodeRain, encodeSnapshot, splitOnlineReward, startKindWalk, withGame } from "../../src/core/index.js";
-import { humanGone, makeGame, pinPlay, resultsOf, slotName, stepGame } from "../../online/src/sim.js";
+import { CFG, REWARD, decodeRain, encodeSnapshot, splitOnlineReward, startKindWalk, withGame, slotName } from "../../src/core/index.js";
+import { humanGone, makeGame, pinPlay, resultsOf, stepGame } from "../../online/src/sim.js";
 import { join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
 const R = CFG.RAIN;
