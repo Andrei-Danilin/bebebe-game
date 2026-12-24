@@ -246,7 +246,7 @@ Full reference with every field: [states.md](architecture/states.md).
 - **Game phase** `G.phase` (core only): `play` → `hugEnd` → `kindWalk` → `won`; on level 20 of a world `rain` (the coin rain) comes before `won`. The players' 3rd rest (`CFG.REST_LIMIT`, `G.stats.playerRests`; a bot's rest does not count) goes `play` → `loseBeat` (`CFG.LOSE_BEAT`, the game stands still) → `lost`.
 - **Little One `state`**: `ok` → `down` (pushed) → rescued (`ok`, `invuln`) or not rescued → `home` → `rest` → `ok`. The rescue kit takes `down | home | rest → ok` at once. `canAct(l)` (= `ok`, no `hugAnim`, no `dizzy`) gates moving, hugging, contacts, stars, kisses. `downTimer` stands still while a helper is next to him or the win is decided (`winDecided()`).
 - **Big One** `state`: `look` / `patrol` / `chase` / `search`, with overlays `stun`, `slip` (banana, football, cupcake, snowball, watermelon: `slipKind`), `pushCd`, `noPush`, `blush`, `kind` (the walk home after the last hug), `boss`. He never stands stuck (the re-path window `BIG_UNSTUCK_*`, `G.bigLearned`).
-- **Bots** `task`: `rescue` / `flee` / `attack` / `lurk` / `kick` / `leave` / `script` (practice game 1).
+- **Bots** `task`: `rescue` / `flee` / `attack` / `lurk` / `kick` / `leave` / `bait` (the lesson's rescue step).
 - **Save**: `loading` → `loaded`, `stale`, `erased`, `future`, `noSave` / `saveOff`.
 
 ## window.__bb (overview)
