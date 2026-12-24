@@ -90,6 +90,8 @@
  "downDrawn": "getter",
  "edgeArrows": "getter",
  "lessonMarks": "getter",
+ "meetTip": "getter",
+ "meetTipDrawn": "getter",
  "errorLog": "getter",
  "events": "getter",
  "fastTarget": "function",
