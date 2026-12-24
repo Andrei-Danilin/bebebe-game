@@ -1,5 +1,5 @@
 {
-  "about": "The current shape (SPEC-016 and later): six worlds in the story order (park, field, city, school + bonus beach, winter) with won flags, lastWorld, coins, inv with rescues, equip, owned clothes (ids; the worn Bear is owned), upgrade levels; outfits; names; SPEC-022: seen — the story scenes already shown. SPEC-029: seen.tutorial — the tutorial ended or was skipped. SPEC-042: seen.trick_<world> — the world's New here! card was shown.",
+  "about": "The current shape (SPEC-016 and later): six worlds in the story order (park, field, city, school + bonus beach, winter) with won flags, lastWorld, coins, inv with rescues, equip, owned clothes (ids; the worn Bear is owned), upgrade levels; outfits; names; SPEC-022: seen — the story scenes already shown. SPEC-029: seen.tutorial — the tutorial ended or was skipped. SPEC-042: seen.trick_<world> — the world's New here! card was shown. SPEC-127: seen.tip_<id> — the first-meeting tip was up.",
   "keys": {
     "bebebe-progress": {
       "worlds": {
@@ -104,6 +104,11 @@
         "trick_school": false,
         "trick_beach": false,
         "trick_winter": false,
+        "tip_boots": false,
+        "tip_cloak": false,
+        "tip_shield": false,
+        "tip_mittens": false,
+        "tip_find": false,
         "tutorial": true
       }
     },
@@ -241,6 +246,11 @@
         "trick_school": false,
         "trick_beach": false,
         "trick_winter": false,
+        "tip_boots": false,
+        "tip_cloak": false,
+        "tip_shield": false,
+        "tip_mittens": false,
+        "tip_find": false,
         "snake": false,
         "tutorial": true
       },
