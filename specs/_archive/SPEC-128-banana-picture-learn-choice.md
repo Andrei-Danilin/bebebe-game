@@ -1,6 +1,6 @@
 # SPEC-128 — The banana is a picture everywhere; the first launch asks how to learn
 
-Status: ready
+Status: done (merged by "Merge SPEC-128", see git log)
 Complexity: M
 Branch: SPEC-128-banana-picture-learn-choice
 Decided by: Andrei (2026-12-25: he likes the lesson's big drawn banana, the other bananas are not like it: "always a picture, and drawn right"; the start of the learning needs a choice of two: interactive, or text with pictures; after the text with pictures the interactive one is offered too); Claude — the sizes, the words, the look and the order of the choice (check with the kids).
