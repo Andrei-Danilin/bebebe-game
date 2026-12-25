@@ -24,9 +24,11 @@ import { STORY } from "../story.js";
 // RULE: what the player flips quickly on a screen (the map's world tabs, the story's chapters, the level arrows) is never in the screen key `sig`: such a
 // flip is no screen change, never waits and never swallows a press — its picture is prefetched (`next`) and, if it is late, fades in.
 const pageArt = pg => (pg && !pg.thanks && pg.art ? [pg.art] : []);
+// SPEC-128: what may follow a question: the pictures or the lesson's last page after the choice, the last page after the offer
+const ASK_NEXT = { tutorial_choose: [sheetArt("a"), READY_ART], tutorial_offer: [READY_ART] };
 function sceneArt(sc) {
   const pages = scenePages(sc.id), pg = pages[sc.page] || null, now = pageArt(pg), after = pg && sheetAfter(pg.art);
-  const next = after ? [after] : pageArt(pages[sc.page + 1]);   // «Картинки»: sheet a → b → c → d
+  const next = ASK_NEXT[sc.id] || (after ? [after] : pageArt(pages[sc.page + 1]));   // «Картинки»: sheet a → b → c → d
   return { sig: `scene:${sc.id}:${sc.page}`, now, next };
 }
 // the picture of the chapter i if it is open

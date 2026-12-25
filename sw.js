@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "c8b6a99000";
+const SRC_HASH = "f4f3bcecbd";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -56,7 +56,7 @@ const PRECACHE_SRC = [
   "./src/client/progress.js?v=a11e12b8d7", "./src/client/quality.js?v=24babeff8e",
   "./src/client/reset.js?v=82cc3e9c45", "./src/client/resume.js?v=f9716045cf", "./src/client/rewards.js?v=7e5d75ab73",
   "./src/client/save.js?v=3f855996ee", "./src/client/scenes.js?v=4b6fa1f37a",
-  "./src/client/screen-art.js?v=53f9eb40e1", "./src/client/screen.js?v=87324e6549",
+  "./src/client/screen-art.js?v=40926580af", "./src/client/screen.js?v=87324e6549",
   "./src/client/secrets.js?v=e5f597c849", "./src/client/shop.js?v=ca05cf2eb9", "./src/client/sound.js?v=45aab46e33",
   "./src/client/state.js?v=c316f9238e", "./src/client/storage.js?v=a1bfc8581b",
   "./src/client/three/batch.js?v=1e86809e35", "./src/client/three/blobs.js?v=a6c94d474a",

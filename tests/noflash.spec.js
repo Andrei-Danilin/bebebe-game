@@ -292,6 +292,7 @@ test.describe("Dad's name tag stays off the team chips and the mini-map", () => 
 // every change below waits ART_WAIT and then shows its fallback.)
 const noWait = log => [...log.filter(f => f.held).map(f => `held ${f.screen} -> ${f.target}`), ...log.filter(f => f.late).map(f => `late ${f.screen}`), ...missingFrames(log)];
 const nextMissing = page => page.evaluate(() => { const b = window.__bb; return b.screenArt.next.filter(n => !b.art(n)); });
+const nextList = page => page.evaluate(() => window.__bb.screenArt.next);
 test.describe("prefetch one step ahead", () => {
   test.use(PHONE);
 
@@ -307,12 +308,34 @@ test.describe("prefetch one step ahead", () => {
     expect(await nextMissing(page)).toEqual([]);
     await page.evaluate(() => { window.__bb.openFirstTutorial(); });     // the choice
     await settle(page);
+    expect(await nextList(page), "on the choice both ways are asked for").toEqual(["tutorial_a", "story_win"]);
+    expect(await nextMissing(page)).toEqual([]);
     await press(page, "Enter");                                          // Play → the lesson
     expect(await nextMissing(page), "in the lesson the ready page's picture is asked for").toEqual([]);
     await winPractice(page);                                             // the ready page
     const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
     expect(noWait(log), "no wait, no late or missing picture").toEqual([]);
     expect(changes(log).filter(s => s.startsWith("scene:tutorial_") && s !== "scene:tutorial_pics:0").length, "the pages were shown (A2 to C1, the choice, ready; A1 was open before)").toBe(8 + 2);
+    expect(errors).toEqual([]);
+  });
+
+  test("Read and Later: the choice, the sixteen pictures, the offer and the ready page, each in one clean change", async ({ page }) => {
+    test.setTimeout(120_000);
+    await slowNet(page, 1000);
+    const errors = await openGame(page, { query: "?phone=1", quality: "low" });
+    await page.evaluate(() => { window.__bb.openFirstTutorial(); });
+    await settle(page);
+    await page.evaluate(() => window.__bb.recordFrames(true));
+    await tap(page, "ask:read");
+    await settle(page);
+    for (let i = 0; i < 16; i++) await press(page, "Enter");             // A1..D4 → the offer
+    expect(await nextList(page), "on the offer the ready page's picture is asked for").toEqual(["story_win"]);
+    expect(await nextMissing(page)).toEqual([]);
+    await tap(page, "ask:later");
+    await settle(page);
+    const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
+    expect(noWait(log), "no wait, no late or missing picture").toEqual([]);
+    expect(changes(log).at(-1)).toBe("scene:tutorial_ready:0");
     expect(errors).toEqual([]);
   });
 
