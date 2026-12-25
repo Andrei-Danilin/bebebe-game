@@ -70,7 +70,7 @@ export const LOOK = {
     arrow: 26, phoneArrow: 22, shape: [[0, 0], [-0.6, -0.7], [-0.25, -0.7], [-0.25, -1.3], [0.25, -1.3], [0.25, -0.7], [0.6, -0.7]], tall: 1.3, topBar: 48,
     cap: 52, phoneCap: 30, capGap: 0.12, capRound: 0.2, capText: 0.5, capTextLong: 0.34, cluster: 3.5, shiftGap: 0.3, shiftW: 2, feetGap: 0.7, feet: 1.2, kissAt: 1.9,
     pad: 96, phonePad: 52, padSide: 1.1, padKiss: 0.8, padFeet: 0.9, knob: 0.42, buttonR: 0.8,
-    finger: 44, hand: [[-0.13, 0, 0.26, 0.75], [0.07, 0.36, 0.22, 0.4], [0.26, 0.42, 0.2, 0.4], [-0.13, 0.52, 0.59, 0.48], [-0.36, 0.56, 0.36, 0.24]], margin: 16, ghost: 0.6, stickAt: 0.35, orbit: 0.5, bounce: 0.25, tip: 0.15, slide: 1.8, full: 0.55, gentle: 0.22 },
+    finger: 44, hand: [[-0.13, 0, 0.26, 0.75], [0.07, 0.36, 0.22, 0.4], [0.26, 0.42, 0.2, 0.4], [-0.13, 0.52, 0.59, 0.48], [-0.36, 0.56, 0.36, 0.24]], item: 34, margin: 16, ghost: 0.6, stickAt: 0.35, orbit: 0.5, bounce: 0.25, tip: 0.15, slide: 1.8, full: 0.55, gentle: 0.22 },
   PHONE_KISS_BTN: 80,        // CSS px — кнопка 💋 на телефоне
   // SPEC-032 (придумал Claude): кнопка 👣 — диаметр phone (CSS px) / desk (px), gap — от 💋, glow* и pulse* — свечение
   TIPTOE_BTN: { phone: 64, desk: 56, gap: 0.1, icon: 0.62, glow: "#facc15", glowW: 0.09, pulseMin: 0.55, pulseAmp: 0.35, pulseSpeed: 4, glowOut: 0.6, emoji: 0.8 },

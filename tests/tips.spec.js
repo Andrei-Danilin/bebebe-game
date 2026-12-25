@@ -86,6 +86,10 @@ test.describe("on the screen", () => {
     const d = await page.evaluate(() => ({ ...window.__bb.meetTipDrawn, plates: window.__bb.hudRects.map(r => r.id), heard: window.__bb.heardHint }));
     expect(d.plates.filter(id => id === "meetTip" || id === "heardHint")).toEqual(["meetTip"]);
     expect(d.heard).toBe(null);
+    // the sticker's picture is drawn twice: on the plate and over its ring (a bush or a roof may hide the 3D one)
+    await page.waitForFunction(() => window.__bb.artInfo.pending === 0);
+    const drawn = await page.evaluate(() => { const b = window.__bb, n = "sticker_" + b.game.find.id.replace("-", "_"); b.drawNow(); b.resetArtUse(); b.drawNow(); return b.artUse[n] || 0; });
+    expect(drawn).toBe(2);
     await page.evaluate(() => { const b = window.__bb; Object.assign(b.CFG.TIP_LOOK, { time: 0.01, read: 0 }); b.update(1 / 60); });
     await frames(page);
     expect(await page.evaluate(() => window.__bb.meetTipDrawn), "plate and ring gone together").toEqual({ rect: null, mark: null });

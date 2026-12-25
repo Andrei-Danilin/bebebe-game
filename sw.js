@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "dc1d68d336";
+const SRC_HASH = "c8b6a99000";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,7 +44,7 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=a583b2319f", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=3a869409cf", "./src/client/finds.js?v=baeac0ef13", "./src/client/flow.js?v=6cf97d7f1b",
   "./src/client/fx.js?v=1847742e56", "./src/client/input.js?v=42df631dc7", "./src/client/inset.js?v=601de0a18f",
-  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=975a1303d2",
+  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=e968b13ca8",
   "./src/client/main.js?v=d8b75fb4a6", "./src/client/menus.js?v=5fd220633e", "./src/client/move.js?v=a33d4ebbdb",
   "./src/client/names.js?v=a5cbbe05a8", "./src/client/native.js?v=5091e9d31f", "./src/client/nav.js?v=08a90c5aca",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=2bcc3b9050",
@@ -82,7 +82,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/grownups-screen.js?v=b5aaa96ae6", "./src/client/ui/grownups.js?v=33233806c5",
   "./src/client/ui/home.js?v=efc2b0dae9", "./src/client/ui/houses.js?v=7b56406aea",
   "./src/client/ui/hud.js?v=7b5a3139a9", "./src/client/ui/lang.js?v=fc02475f95",
-  "./src/client/ui/layout.js?v=0f8ce2fe74", "./src/client/ui/lesson.js?v=f8e02e2cc4",
+  "./src/client/ui/layout.js?v=0f8ce2fe74", "./src/client/ui/lesson.js?v=7d1caf0101",
   "./src/client/ui/level-preview.js?v=0aa1eba1c1", "./src/client/ui/map.js?v=7cb800cafc",
   "./src/client/ui/measure.js?v=ee43adb3cd", "./src/client/ui/menu.js?v=4c1d56709c",
   "./src/client/ui/minimap.js?v=b846470623", "./src/client/ui/netpanel.js?v=c4b6e7a352",
