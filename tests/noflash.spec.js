@@ -305,13 +305,14 @@ test.describe("prefetch one step ahead", () => {
     await page.evaluate(() => window.__bb.recordFrames(true));
     for (let i = 0; i < 8; i++) await press(page, "Enter");              // A2..C1
     expect(await nextMissing(page)).toEqual([]);
-    await page.evaluate(() => { window.__bb.openFirstTutorial(); });     // the lesson
+    await page.evaluate(() => { window.__bb.openFirstTutorial(); });     // the choice
     await settle(page);
+    await press(page, "Enter");                                          // Play → the lesson
     expect(await nextMissing(page), "in the lesson the ready page's picture is asked for").toEqual([]);
     await winPractice(page);                                             // the ready page
     const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
     expect(noWait(log), "no wait, no late or missing picture").toEqual([]);
-    expect(changes(log).filter(s => s.startsWith("scene:tutorial_") && s !== "scene:tutorial_pics:0").length, "the pages were shown (A2 to C1, ready; A1 was open before)").toBe(8 + 1);
+    expect(changes(log).filter(s => s.startsWith("scene:tutorial_") && s !== "scene:tutorial_pics:0").length, "the pages were shown (A2 to C1, the choice, ready; A1 was open before)").toBe(8 + 2);
     expect(errors).toEqual([]);
   });
 

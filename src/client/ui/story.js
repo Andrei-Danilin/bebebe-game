@@ -281,7 +281,8 @@ function drawAsk() {
   const title = fitLine(q.title, PHONE ? cpx(S.phoneTitle) : S.title, minMain, X1 - X0);
   lineAt("scene:title", title, (X0 + X1) / 2, Y0 + B / 2, M.title);
   const h = PHONE ? cpx(S.phoneH) : S.h, gap = PHONE ? g * 2 : S.gap;
-  const w = Math.min(X1 - X0, Math.max(PHONE ? cpx(S.phoneW) : S.w, ...q.buttons.map(b => btnWide(0, b.text, "homePlay", h) + h)));
+  const pic = h * (M.home.btnIconGap + M.home.btnIcon + M.home.btnLabelGap);   // what homeButton needs beside the words
+  const w = Math.min(X1 - X0, Math.max(PHONE ? cpx(S.phoneW) : S.w, ...q.buttons.map(b => btnWide(0, b.text, "homePlay", h) + pic)));
   const top = Y0 + B, room = Y1 - B - top, y0 = top + Math.max(g, (room - 2 * h - gap) / 2), x = (X0 + X1 - w) / 2;
   q.buttons.forEach((b, i) => homeButton(x, y0 + i * (h + gap), w, h, { ...b, emoji: "", color: M[b.color], act: ringHides(st, b.act) }, "homePlay"));
   ui.buttons.find(b => b.id === q.buttons[0].id).main = true;

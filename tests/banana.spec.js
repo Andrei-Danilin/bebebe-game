@@ -57,9 +57,13 @@ test("a banana is one standing quad with its picture: big, upright, on the groun
 });
 
 test("without the picture the code paints a yellow peel; when it comes the quad is painted again", async ({ page }) => {
-  const held = [];
-  let hold = true;
-  await page.route(/assets\/item_banana\.webp/, r => (hold ? held.push(r) : r.continue()));
+  // the picture is held inside the page: a request held on the network would also hold the page's load event
+  await page.addInitScript(() => {
+    const proto = HTMLImageElement.prototype, src = Object.getOwnPropertyDescriptor(proto, "src"), decode = proto.decode;
+    const released = new Promise(r => { window.__releaseBanana = r; });
+    Object.defineProperty(proto, "src", { ...src, set(v) { if (/item_banana\.webp/.test(v)) this.held = v; else src.set.call(this, v); } });
+    proto.decode = function () { return this.held ? released.then(() => { src.set.call(this, this.held); return decode.call(this); }) : decode.call(this); };
+  });
   const errors = await openGame(page);
   await startPark(page);
   await drop(page, 2);
@@ -67,9 +71,7 @@ test("without the picture the code paints a yellow peel; when it comes the quad 
   const code = await bananas(page);
   expect(code.map(m => m.picture)).toEqual([false, false]);
   expect(code[0].painted.w, "something is painted").toBeGreaterThan(0.6);
-  hold = false;
-  await expect.poll(() => held.length).toBeGreaterThan(0);
-  for (const r of held) await r.continue();
+  await page.evaluate(() => window.__releaseBanana());
   await expect.poll(async () => { await frames(page); return (await bananas(page)).map(m => m.picture); }).toEqual([true, true]);
   expect((await bananas(page))[0].texture).not.toBe(code[0].texture);
   expect(errors).toEqual([]);
