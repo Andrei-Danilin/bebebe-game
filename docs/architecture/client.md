@@ -75,7 +75,7 @@ Module state with one owner keeps its `let` and a setter for other modules (anot
 
 ### Where the one-file game's blocks live
 
-- Pictures: `art.js` (+ the canvas helpers in `ui/draw.js`); screen size: `screen.js`; sound: `sound.js`; input: `input.js` (one `ACTIONS` table for the screens, `RINGS` for the menus with a ring and the home screen: the keys and the pad look the press up there; pointer sticks and pads in `devices.js`); client effects: `fx.js`.
+- Pictures: `art.js` (+ the canvas helpers in `ui/draw.js`); screen size: `screen.js`; sound: `sound.js`; input: `input.js` (one `ACTIONS` table for the screens, `RINGS` for the menus with a ring, the home screen and the two questions of the first launch (`ask`, its ring is `ui.ask`): the keys and the pad look the press up there; pointer sticks and pads in `devices.js`); client effects: `fx.js`.
 - Saves, wardrobe, names, worlds: `progress.js`, `outfits.js`, `names.js`, `shop.js`, `menus.js`; the storage itself: `save.js` + `storage.js`.
 - Screens, map, story, scenes: `nav.js` (the screen change), `menus.js` (map, level card, Character), `scenes.js` (story and scenes), `level.js` (the level's life), `payout.js` (what a level pays), `flow.js` (`goBack`, `resetMenus`); the tutorial machine: `tutorial.js` + `tutorial-data.js` (the practice games' rules are in the core, `src/core/practice.js`).
 - The 2D layer: `ui/**`; the 3D layer: `three/**`; the main loop: `main.js`; `window.__bb`: `debug.js`.
@@ -246,10 +246,10 @@ The game starts on `home`. Start order on the very first launch:
 
 1. `tick()` first opens the language screen (`lang`, `ui/lang.js`: `openLangScreen`, `moveLangSel`, `chooseLang`; `langDue` = `langPending()` and not `window.__bbNoIntro`). Its choice (or Escape: English, in `goBack`) calls `answerLang()` and goes back to `home`.
 2. Then the start comic (`scene`, `intro`) once the loading screen is gone (`introDue`).
-3. Then the tutorial: the playable lesson and the ready page (`tutorialDue`; see [Tutorial](#tutorial)).
+3. Then the tutorial: the choice of how to learn, the lesson or the pictures, and the ready page (`tutorialDue`; see [Tutorial](#tutorial)).
 4. Then the map.
 
-The tutorial's pages are scenes (`tutorial_ready` after the lesson; `tutorial_pics` = How to play's Pictures); the lesson is `play` / `pause` with `G.tutorialGame` set.
+The tutorial's screens are scenes (`tutorial_choose`, `tutorial_offer`, `tutorial_ready`; `tutorial_pics` = the 16 pictures, of the first launch and of How to play); the lesson is `play` / `pause` with `G.tutorialGame` set.
 
 ### Settings and the grown-ups screen
 
@@ -493,14 +493,16 @@ In four languages and five sizes (640×360, 667×375 also at pixel ratio 2, 844�
 
 State, steps and pages are in `tutorial-data.js`, the flow in `tutorial.js`.
 
-- `TUTORIAL_STEPS = [LESSON_STEP, "ready"]` (`LESSON_STEP = "game1"`) is the first launch and `openFirstTutorial()`: the playable lesson, then the "You're ready!" page.
+- `TUTORIAL_STEPS = ["choose", LESSON_STEP, "ready"]` (`LESSON_STEP = "game1"`) is the first launch and `openFirstTutorial()`: the choice of how to learn comes first.
+- The choice sets the pass's steps (`takeSteps`): `learnByPlaying()` = the lesson, then "You're ready!" (also the offer's Yes); `learnByReading()` = `READ_STEPS = ["pics", "offer", "ready"]`.
 - `PRACTICE_STEPS = [LESSON_STEP]` is How to play's Practice.
 - State **`tutorial`** = `{ i, back: "map" | "story", keep: { world, level, players }, steps, track }` or null. `lessonDue` says the next local game is built as the lesson (`createGame({ practice })`); **`G.tutorialGame`** = 0 | 1.
 
 `openTutorial(back, from?, steps = TUTORIAL_STEPS, track)` → `tutorialShow()`:
 
 - The lesson step is `restartTutorialGame()` (Park 1 keys, `startGame(1)`, then `rewardDue = false` and no banner).
-- The `ready` step opens the scene `tutorial_ready` (`TUTORIAL_SCENES`; `openScene(id, then, { mark: false, skip })`: `skip` makes Skip run its own function).
+- Every other step opens the scene `tutorial_<step>` (`TUTORIAL_SCENES`; `openScene(id, then, { mark: false, skip, back })`: `skip` makes Skip run its own function). `sceneOptions(step)`: the pictures have Back, and leaving them (Back on the first page, Escape, pad B) returns to the choice; leaving the offer is Later (`tutorialNext`); Skip on the choice and the ready page ends the learning.
+- The choice and the offer are questions (`ASK_SCENES` of `story.js`, `asking()`): `drawSceneScreen` → `drawAsk` (`ui/story.js`) draws a title over two `homeButton`s of one size (`ask:play` / `ask:read`, `ask:yes` / `ask:later`, `ask:skip` on the choice; `LOOK.MENU_LOOK.ask`), with a ring (`askKey`, `askPad`). A tap beside the buttons does nothing (`sceneTap`).
 
 Moving on:
 
@@ -514,9 +516,9 @@ Numbers: `CFG.TUTORIAL` (gameplay: hearts, rates, stock, timings), `CFG.TUTORIAL
 
 ### First launch
 
-`tutorialDue = firstTutorial(progress) && !window.__bbNoTutorial` (computed at start). `firstTutorial(p)` (pure) = intro and tutorial not seen and no won level. `frame()` opens the intro with `then = openFirstTutorial`, so the lesson follows the comic with no page between. Tests skip it like the intro: the helpers' init script sets `window.__bbNoTutorial` unless `openGame(page, { tutorial: true })`.
+`tutorialDue = firstTutorial(progress) && !window.__bbNoTutorial` (computed at start). `firstTutorial(p)` (pure) = intro and tutorial not seen and no won level. `frame()` opens the intro with `then = openFirstTutorial`, so the choice follows the comic. Tests skip it like the intro: the helpers' init script sets `window.__bbNoTutorial` unless `openGame(page, { tutorial: true })`.
 
-**Resume.** The first-launch pass is tracked (`tutorial.track`); `notePending` writes `seen.tutorialPending = "game1"` at the lesson and removes it at the `ready` page. `resumeDue` (`main.js`, `resume.js`) then opens the "Shall we finish learning how to play?" card once on a later launch: Yes → `resumeTutorial` (the whole pass from the lesson's beginning, untracked); Later / Escape / pad B → cleared. See [Save data](saves.md#save-data).
+**Resume.** The first-launch pass is tracked (`tutorial.track`); `notePending` writes `seen.tutorialPending = "game1"` at every step before `ready` (whichever way the learning goes) and removes it at the `ready` page. `resumeDue` (`main.js`, `resume.js`) then opens the "Shall we finish learning how to play?" card once on a later launch: Yes → `resumeTutorial` (the whole pass from the choice, untracked); Later / Escape / pad B → cleared. See [Save data](saves.md#save-data).
 
 ### Pages
 

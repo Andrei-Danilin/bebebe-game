@@ -85,7 +85,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/core/wardrobe.js` | clothes and looks data (`HAIRS`, `HATS`, `JACKETS`, `PANTS`, `BIG_SKINS`, `Nm`), accessories `EXTRAS` / `DAD_EXTRAS`, `rewardItems`, `isFree`, `indexOfId` | — |
 | `src/core/world.js` | map rules of the running level: zones (`inSafe`, `inDanger`), `isRunning`, `buildGrids`, what blocks what (`moveSolidAt`, `seeSolidAt`, `los`); the map itself is in the game (`G.obstacles`, …) | — |
 | `src/i18n.js` | every text in en / es / pt / ru (`I18N`), plurals, `LANGS`, `detectLang`, the current language and `L()`, the privacy text (`privacyDoc`) | `lang` |
-| `src/story.js` | the story chapters and scenes in four languages, `RULE_ICONS`, `SCENE_IDS`, `TUTORIAL_SCENES`, `SEEN_IDS` | — |
+| `src/story.js` | the story chapters and scenes in four languages, `RULE_ICONS`, `SCENE_IDS`, `TUTORIAL_SCENES`, `ASK_SCENES`, `SEEN_IDS` | — |
 | `src/client/art-names.js` | `ART_NAMES`, written by `npm run assets` | — |
 | `src/client/art.js` | the art loader: `art`, `artLoad`, `artGate`, `artVersion`, `artSweep` (lazy sprites released when unused), `artReady`, `artPrefetch`, sprite tables (`ITEM_ART`, `POP_ART`, `EMOJI_ART`), `artInset`, `extraArtName` | `lazyLoading`, `lazyBad`, `artVersion`, `artStarted`, `artRoot`, `lateN`, `lastSweep` |
 | `src/client/inset.js` | `insetOf`: where the painted paper of a button picture starts (pure; `art.js` and the inset scan use it) | — |
@@ -141,7 +141,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/three/camera.js` | fitting the camera to the map, the phone camera that follows the hero (`camSnap`, `updateCamera`), the moving shadow box, `toScreen` | — |
 | `src/client/three/characters.js` | the Little Ones' and the Big One's models, faces, hair, the cloak: `buildCharacters`, `rebuild3D`, `buildLittleModel`, `buildBigModel`, `rebuildMap3D`, `rebuildChars3D` | `charGroup`, `charsBuilt`, `deferred` |
 | `src/client/three/housekit.js` | what a house is made of: `houseRect`, `houseDoors`, fading roofs, wall colours, decals, the kids' door, Dad's mess | — |
-| `src/client/three/finds3d.js` | the level's sticker in 3D: `syncFind`, `findMeshes` | `built` |
+| `src/client/three/finds3d.js` | the level's sticker in 3D: `syncFind`, `findMeshes`; the standing picture quads: `standing`, `drawPicture`, `repaint` | `built` |
 | `src/client/three/snake3d.js` | the level's snake in 3D: `syncSnake` (the cover / the springing-up snake: each quad has its own picture, `snake_cover_<world>` and `snake_<world>`, and is code-drawn without it), `snakeMeshes` | `built` |
 | `src/client/three/extras.js` | the accessories in 3D: `addKidExtra`, `addDadExtra` (plain shapes merged into the head / body) | — |
 | `src/client/three/secrets3d.js` | the secrets' 3D parts over the poses: `syncSecrets3D` (yawn, snow cap, stars, cone, surfboard), `secretMeshes` | — |
@@ -159,9 +159,9 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/three/tricks3d.js` | the 3D pieces of the world tricks from `G.trick`: `buildTrick3D`, `syncTrick3D` (sprays, truck, waves, footprints) | — |
 | `src/client/three/worlditems3d.js` | the meshes of the world items: `syncShots`, `bigWorldPose`, `worldItemMeshes` | `held` |
 | `src/client/three/themes.js` | `THEMES` (colours of the six places) and the place objects: trees, palms, rocks, bushes, ponds, goals, street things, cottages, water, fountains, maze decor | — |
-| `src/client/tutorial.js` | the tutorial step machine: `openFirstTutorial`, `openTutorial`, `openPractice`, `openPictures`, `tutorialNext`, `pendingStop`, `resumeTutorial` | — |
+| `src/client/tutorial.js` | the tutorial step machine: `openFirstTutorial`, `openTutorial`, `openPractice`, `openPictures`, `tutorialNext`, `learnByPlaying`, `learnByReading`, `pendingStop`, `resumeTutorial` | — |
 | `src/client/tips.js` | the picture tip at a first meeting (boots, cloak, shield, mittens, sticker): which is up, its time, words and picture; `seen.tip_*` | `tipsTick`, `meetTipOn`, `meetTipText` |
-| `src/client/tutorial-data.js` | the tutorial's state (`tutorial`, `lessonDue`), steps (`TUTORIAL_STEPS`, `PRACTICE_STEPS`), `tutorialPages`, the lesson's hint text | `tutorial`, `lessonDue` |
+| `src/client/tutorial-data.js` | the tutorial's state (`tutorial`, `lessonDue`), steps (`TUTORIAL_STEPS`, `READ_STEPS`, `PRACTICE_STEPS`), `asking`, `tutorialPages`, the lesson's hint text | `tutorial`, `lessonDue` |
 | `src/client/update.js` | the "new version is ready" hint for the web: `initUpdates` (worker states, `SRC_HASH` check), `applyUpdate` | — |
 | `src/client/ui/character/album.js` | Character → Album page (a view of Progress): `albumPage`, the notebook page with six sticker slots, the Book of secrets | — |
 | `src/client/ui/character/items.js` | Character → Items: the four cards (`shopCards`) and who wears what | — |
@@ -208,7 +208,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/ui/phone.js` | the phone HUD: team chips and the rests' houses (`teamPlate`), `drawHUDPhone` (geometry in `ui/layout.js`) | — |
 | `src/client/ui/rain.js` | the coin rain's HUD: `drawRainBanner` (countdown, "Coin rain!"), `drawRainPlate`, `rainOn` | — |
 | `src/client/ui/screens.js` | the 2D pass of a frame (`drawUI`) and the per-mode dispatch (`drawOverlay`, `drawOverlayPhone`, `ONE_CALL`) | — |
-| `src/client/ui/story.js` | the story screen, `pageDots`, How to play, the comic bubbles (letters only), the story scenes | — |
+| `src/client/ui/story.js` | the story screen, `pageDots`, How to play, the comic bubbles (letters only), the story scenes, the two questions of the first launch | — |
 | `src/client/ui/sticker.js` | every drawing of a sticker: `drawSticker`, `drawStickerPicture`, `drawStickerShadow`, `drawFindSlot` | — |
 | `src/client/ui/extra-picture.js` | `drawExtraPicture(slot, idx, { x, y, size, locked })`: an accessory's picture or its grey silhouette | — |
 | `src/client/ui/secrets-draw.js` | the secrets on the 2D layer: `drawSecretJokes`, `drawSecretNote`, `drawUnknownCard`, `secretPicture`, `secretDrawn` | `drawn` |
