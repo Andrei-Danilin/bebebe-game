@@ -44,7 +44,7 @@ The other pickups (boots, cloak, shield) and the worlds' own items stay 3D. No n
 | title | How shall we learn? | ¿Cómo aprendemos? | Como vamos aprender? | Как будем учиться? |
 | play | Play | Jugando | Jogando | Играя |
 | read | With pictures | Con dibujos | Com figuras | По картинкам |
-| offer | Now try it yourself? | ¿Ahora probás vos? | Agora quer tentar? | А теперь попробуешь сам? |
+| offer | Now try it yourself? | ¿Ahora probás vos? | Agora quer tentar? | А теперь попробуем в игре? |
 | yes / later | `tutorialResumeYes` / `tutorialResumeLater` (the present words) | | | |
 
 ## Docs to update

@@ -323,7 +323,7 @@ test("the words of the choice and the offer in four languages", { tag: "@fast" }
     ["How shall we learn?", "Play", "With pictures", "Now try it yourself?"],
     ["¿Cómo aprendemos?", "Jugando", "Con dibujos", "¿Ahora probás vos?"],
     ["Como vamos aprender?", "Jogando", "Com figuras", "Agora quer tentar?"],
-    ["Как будем учиться?", "Играя", "По картинкам", "А теперь попробуешь сам?"],
+    ["Как будем учиться?", "Играя", "По картинкам", "А теперь попробуем в игре?"],
   ]);
 });
 
