@@ -216,6 +216,8 @@ export function iconTab(x, y, w, h, a, role) {
   const vis = art9Visible(paper, x, y, w, h, corner), { size, tw } = iconGroup(vis, { icon: pic, ic: tabPic(h), icMin: tabPicMin(h), text: a.text, role });
   Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size, role, vis, paper: true });
 }
+/** the width a homeButton of height h needs for `text`: the label's need and the icon with its gaps beside it */
+export const homeBtnWide = (text, role, h) => btnWide(0, text, role, h) + h * (LOOK.MENU_LOOK.home.btnIconGap + LOOK.MENU_LOOK.home.btnIcon + LOOK.MENU_LOOK.home.btnLabelGap);
 // SPEC-074: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, so the icons of a column are one size), the label centred
 // in the painted (visible) button with its outline and padX at both ends, or, if it runs onto the icon, moved right by exactly that much (a label that does not fit even then: noteMisfit). Without pictures a plain
 // button. Returns the geometry for __bb.homeInfo.buttons: { id, x, y, w, h, gap, vis, icon: { x, y, w, h }, label: { x, w (the painted width), cx, size, shifted } }, or null for the plain one

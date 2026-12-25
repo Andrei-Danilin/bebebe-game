@@ -33,7 +33,7 @@ export function goBack() {
 export function resetMenus() {
   document.getElementById("leave")?.remove();   // the Leave dialog (back.js) is not left over a reset menu
   closeNameInput(false); resetShopAndMap(); resetStory(); clearTutorial();
-  ringReset(ui.settings); ui.settings.pick = null; ringReset(ui.grown);
+  ringReset(ui.settings); ui.settings.pick = null; ringReset(ui.grown); ringReset(ui.ask);
 }
 export const nextLang = () => setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]);
 export const toggleSound = () => setSoundSetting("sfx", !ui.sfx);     // the Sounds switch (key M)

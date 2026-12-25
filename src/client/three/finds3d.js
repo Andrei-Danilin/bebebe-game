@@ -13,7 +13,7 @@ import { disposeTree } from "./materials.js";
 import { P, scene } from "./setup.js";
 
 const TEX = 128;
-/** @type {null | { id: string, cell: { x: number, y: number }, group: any, spin: any, sticker: any, sparkle: any, pic: boolean }} */
+/** @type {null | { id: string, cell: { x: number, y: number }, group: any, spin: any, sticker: any, sparkle: any }} */
 let built = null;
 function canvasTex(draw, tex = TEX) {   // tex: the side of the canvas (px)
   const cv = document.createElement("canvas"); cv.width = cv.height = tex;
@@ -23,11 +23,30 @@ function canvasTex(draw, tex = TEX) {   // tex: the side of the canvas (px)
 }
 const paintSticker = cx => drawSticker(cx, G.find.id, TEX / 2, TEX / 2, TEX * 0.96);
 // the sticker's picture is lazy: when it comes in, the texture that was painted without it (the paper disc) is painted again
-export function repaint(mesh, draw, tex = TEX) { const old = mesh.material.map; mesh.material.map = canvasTex(draw, tex); mesh.material.needsUpdate = true; old.dispose(); }
-function repaintWhenPictured() { if (!built.pic && (built.pic = !!art(stickerName(G.find.id)))) repaint(built.sticker, paintSticker); }   // (asking for the picture is what loads it)
-export function quad(draw, size, tex = TEX) {
-  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw, tex), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh
+export function repaint(mesh, draw, tex = TEX) {
+  const old = mesh.material.map, map = canvasTex(draw, tex);
+  map.premultiplyAlpha = old.premultiplyAlpha;
+  mesh.material.map = map; mesh.material.needsUpdate = true; old.dispose();
+}
+// a quad painted without its picture (material.userData.pic false) is painted again, once, when the picture is in (asking for it is what loads it)
+export function repaintOnce(mesh, name, draw, tex) {
+  if (mesh.material.userData.pic || !art(name)) return;
+  repaint(mesh, draw, tex); mesh.material.userData.pic = true;
+}
+function quad(draw, size, tex = TEX) {
+  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw, tex), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh; one pass: one draw call
   return new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+}
+// a picture, whole, fitted into a square texture of `tex` px and standing on its bottom edge
+export function drawPicture(c, img, tex) {
+  const sc = tex / Math.max(img.width, img.height), w = img.width * sc, h = img.height * sc;
+  c.drawImage(img, (tex - w) / 2, tex - h, w, h);
+}
+// a standing quad: its origin is its bottom edge (it tilts, turns and squashes from the ground)
+export function standing(draw, size, tex) {
+  const q = quad(draw, size, tex);
+  q.geometry.translate(0, size / 2, 0);
+  return q;
 }
 // the sparkle: the picture fx_sparkle, else a four-pointed star
 function drawSparkle(c) {
@@ -40,11 +59,12 @@ function drawSparkle(c) {
 function build() {
   const F = LOOK.FINDS_LOOK, c = G.find.cell, group = new THREE.Group(), spin = new THREE.Group();
   const sticker = quad(paintSticker, F.size), sparkle = quad(drawSparkle, F.sparkle);
+  sticker.material.userData.pic = !!art(stickerName(G.find.id));
   sticker.rotation.x = F.tilt; sparkle.rotation.x = F.sparkleTilt; sparkle.position.y = F.y;   // the sparkle faces the camera like the bonus star
   spin.add(sticker); group.add(spin, sparkle);
   group.position.set(P((c.x + 0.5) * CELL), 0, P((c.y + 0.5) * CELL));
   scene.add(group);
-  return { id: G.find.id, cell: { x: c.x, y: c.y }, group, spin, sticker, sparkle, pic: !!art(stickerName(G.find.id)) };
+  return { id: G.find.id, cell: { x: c.x, y: c.y }, group, spin, sticker, sparkle };
 }
 // the meshes are of the level's find as it is now: same sticker, same spot (a Retry; none: no find)
 const sameFind = b => !!G.find && b.id === G.find.id && b.cell.x === G.find.cell.x && b.cell.y === G.find.cell.y;
@@ -56,7 +76,7 @@ export function syncFind(t) {
   if (built && !sameFind(built)) drop();
   if (!G.find) return;
   built ??= build();
-  repaintWhenPictured();
+  repaintOnce(built.sticker, stickerName(G.find.id), paintSticker);
   const F = LOOK.FINDS_LOOK, show = findShown() && !inMenus(), d = show ? nearest(G.find.cell) : Infinity;
   built.group.visible = show;
   built.sticker.visible = d <= F.showR;

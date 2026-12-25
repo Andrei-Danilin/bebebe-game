@@ -167,7 +167,7 @@
       },
       "src/client/ui/story.js": {
         "drawRulesPage": 22,
-        "drawScene": 22,
+        "drawScene": 20,
         "drawStory": 42
       },
       "src/core/autopilot.js": {
@@ -829,7 +829,7 @@
       },
       "src/client/ui/story.js": {
         "chapterTitle": 1,
-        "drawScene": 2,
+        "drawScene": 1,
         "drawStory": 2,
         "drawStory > colourOf": 1
       },
@@ -1094,7 +1094,7 @@
       },
       "src/client/ui/story.js": {
         "drawRulesPage": 20,
-        "drawScene": 23,
+        "drawScene": 20,
         "drawStory": 44
       },
       "src/core/autopilot.js": {
@@ -1349,7 +1349,7 @@
     "online/src": 0,
     "scripts": 0.15,
     "src": 0.42,
-    "tests": 4.02
+    "tests": 4.01
   },
   "version": 1
 }

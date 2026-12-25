@@ -1,5 +1,5 @@
-// SPEC-029 / SPEC-126: Dad starts with 5 hearts (one fewer on every ordinary level) and the tutorial — a playable lesson of seven
-// steps after the intro comic on the first launch, then the "You're ready!" page; Skip, Practice and Pictures on "How to play".
+// SPEC-029 / SPEC-126 / SPEC-128: Dad starts with 5 hearts (one fewer on every ordinary level) and the tutorial — after the intro comic on the first launch a choice:
+// a playable lesson of seven steps, or the sixteen pictures and then the offer of the lesson; then the "You're ready!" page; Skip, Practice and Pictures on "How to play".
 // The lesson's rules are tested in tests/core/practice.test.mjs.
 // Logic-only tests use a shared sim page; the first-launch tests open their own rendered page (the intro opens in frame()).
 const base = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
@@ -65,13 +65,17 @@ test("Dad starts with 5 hearts: one fewer on every level", { tag: "@fast" }, asy
 });
 
 // ---------- SPEC-126 AC 1: the first launch — intro comic → the lesson → the "ready" page → the Park map with level 1 ----------
-test("first launch: the intro comic, the lesson with no page before it, the ready page, then the Park map with level 1", async ({ page }) => {
+test("first launch: the intro comic, the choice, Play: the lesson, the ready page, then the Park map with level 1", async ({ page }) => {
   const errors = await openGame(page, { intro: true, tutorial: true });   // the helpers skip both; this test is the first launch
   await page.waitForFunction(() => window.__bb.artInfo.done);
   await frames(page);
   let s = await state(page);
   expect([s.mode, s.scene && s.scene.id, s.tutorial]).toEqual(["scene", "intro", null]);
-  await page.keyboard.press("Escape");                   // the intro skipped: the lesson starts at once
+  await page.keyboard.press("Escape");                   // the intro skipped: the choice
+  await frames(page);
+  s = await state(page);
+  expect([s.mode, s.scene && s.scene.id, s.seen.tutorialPending], "SPEC-049: the stop is in the save").toEqual(["scene", "tutorial_choose", "game1"]);
+  await page.keyboard.press("Enter");                    // Play, the first button
   await frames(page);
   s = await state(page);
   expect([s.mode, s.scene, s.players, s.maxHp]).toEqual(["play", null, 1, 6]);
@@ -105,11 +109,13 @@ async function reloadSettled(page) {
   await page.waitForFunction(() => window.__bb.artInfo.done);
   await frames(page); await frames(page);
 }
-test("a quit first-launch tutorial is offered once more: Yes starts the lesson from its beginning, it never asks twice", async ({ page }) => {
+test("a quit first-launch tutorial is offered once more: Yes opens the choice again, it never asks twice", async ({ page }) => {
   const errors = await openGame(page, { intro: true, tutorial: true });
   await page.waitForFunction(() => window.__bb.artInfo.done);
   await frames(page);
-  await page.keyboard.press("Escape");                   // the intro skipped → the lesson
+  await page.keyboard.press("Escape");                   // the intro skipped → the choice
+  await frames(page);
+  await page.keyboard.press("Enter");                    // Play → the lesson
   await frames(page);
   expect((await state(page)).tutorial.step).toBe("game1");
   expect(await page.evaluate(() => window.__bb.tapButton("tutorial:skip")), "the corner Skip").toBe(true);
@@ -125,11 +131,11 @@ test("a quit first-launch tutorial is offered once more: Yes starts the lesson f
   await page.keyboard.press("Enter");                    // Yes!
   await frames(page);
   s = await state(page);
-  expect([s.mode, s.tutorial && s.tutorial.step, s.tutorial && s.tutorial.hint, s.seen.tutorialPending], "the lesson from step 1; the flag is cleared at once").toEqual(["play", "game1", 1, undefined]);
+  expect([s.mode, s.scene && s.scene.id, s.tutorial && s.tutorial.step, s.seen.tutorialPending], "the choice; the flag is cleared at once").toEqual(["scene", "tutorial_choose", "choose", undefined]);
   expect(await resumeCard(page)).toBe(null);
   expect(await pendingNow(page)).toBeUndefined();
   // leaving it again (the resumed pass is not tracked): never asked twice
-  expect(await page.evaluate(() => window.__bb.tapButton("tutorial:skip"))).toBe(true);
+  expect(await page.evaluate(() => window.__bb.tapButton("ask:skip"))).toBe(true);
   await frames(page);
   expect((await state(page)).mode).toBe("map");
   await reloadSettled(page);
@@ -170,23 +176,23 @@ test("seen.tutorialPending: every old stop and the new one are kept, anything el
   expect(r.none, "a save without it: absent, as for every old save").toBeUndefined();
   expect(r.kept, "each stop is kept").toEqual(OLD_STOPS);
   expect(r.junk, "not a stop (the last page included): nothing pending").toEqual(Array(6).fill(undefined));
-  expect(r.steps, "the lesson and the last page; the lesson's step id is one of the stops").toEqual(["game1", "ready"]);
+  expect(r.steps, "the choice, the lesson and the last page; the lesson's step id is one of the stops").toEqual(["choose", "pics", "offer", "game1", "ready"]);
   expect(r.texts[0]).toEqual(["Shall we finish learning how to play?", "Yes!", "Later"]);
   expect(r.texts[1]).toEqual(["¿Terminamos de aprender a jugar?", "¡Sí!", "Después"]);
   expect(r.texts[2]).toEqual(["Vamos terminar de aprender a jogar?", "Sim!", "Depois"]);
   expect(r.texts[3]).toEqual(["Доучимся играть?", "Да!", "Потом"]);
 });
 
-// SPEC-126 AC 12: whichever step the older tutorial (or this one) stopped at, Yes starts the lesson from its beginning
-test("Yes on the resume card starts the lesson from step 1 for every stop", { tag: "@fast" }, async ({ simPage: page }) => {
+// SPEC-128 AC 8: whichever step the older tutorial (or this one) stopped at, Yes opens the choice
+test("Yes on the resume card opens the choice for every stop", { tag: "@fast" }, async ({ simPage: page }) => {
   const r = await page.evaluate(stops => stops.map(at => {
     const b = window.__bb; b.resetMenus(); b.mode = "home"; b.progress.seen.tutorialPending = at; b.askTutorialResume();
     document.querySelector("#tutorialResume button").click();
-    const t = b.tutorial, out = [at, t && t.step, t && t.hint, b.mode];
+    const t = b.tutorial, out = [at, t && t.step, b.mode, b.scene && b.scene.id];
     b.tutorialSkip();
     return out;
   }), OLD_STOPS);
-  expect(r).toEqual(OLD_STOPS.map(at => [at, "game1", 1, "play"]));
+  expect(r).toEqual(OLD_STOPS.map(at => [at, "choose", "scene", "tutorial_choose"]));
 });
 
 // ---------- AC 6: a missing tutorial picture — each panel is built from existing art on paper (a figure and the item icons) ----------
@@ -211,6 +217,119 @@ test("tutorial pages without their pictures: every panel draws a figure and its 
   }
   soft.done();
   expect(errors.filter(e => !e.includes("Failed to load resource")), "only the 404s of the missing pictures").toEqual([]);
+});
+
+// ---------- SPEC-128 AC 5-8: the choice of how to learn, the pictures and the offer of the lesson ----------
+const tapped = async (page, id) => { expect(await page.evaluate(k => window.__bb.tapButton(k), id), `button ${id}`).toBe(true); await frames(page); };
+const shownNow = page => page.evaluate(() => {
+  const b = window.__bb;
+  return { scene: b.scene && b.scene.id, step: b.tutorial && b.tutorial.step, pending: b.progress.seen.tutorialPending,
+    ids: b.buttonRects.filter(q => q.id.startsWith("ask:") || q.id.startsWith("scene:")).map(q => q.id), title: b.sceneInfo && b.sceneInfo.title };
+});
+const firstChoice = async page => {
+  await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.progress.seen.tutorial = false; delete b.progress.seen.tutorialPending; b.mode = "home"; b.openFirstTutorial(); });
+  await frames(page);
+};
+const PICS_PAGES = 16;
+const readAll = async page => { for (let i = 0; i < PICS_PAGES; i++) await tapped(page, "scene:next"); };
+
+test("the choice: a title, two buttons of one size, Play first and marked, and Skip", async ({ desk: page }) => {
+  await firstChoice(page);
+  expect(await shownNow(page)).toEqual({ scene: "tutorial_choose", step: "choose", pending: "game1", ids: ["ask:play", "ask:read", "ask:skip"], title: "How shall we learn?" });
+  const [play, read] = await page.evaluate(() => window.__bb.buttonRects.filter(q => q.id.startsWith("ask:")));
+  expect([play.text, read.text]).toEqual(["Play", "With pictures"]);
+  expect([play.w, play.h], "one size").toEqual([read.w, read.h]);
+  expect(play.y, "Play first").toBeLessThan(read.y);
+  // a tap beside the buttons picks nothing
+  await page.mouse.click(20, 620);
+  await frames(page);
+  expect((await shownNow(page)).scene).toBe("tutorial_choose");
+  await tapped(page, "ask:play");
+  expect((await state(page)).tutorial).toEqual({ step: "game1", page: 0, game: 1, hint: 1, back: "map" });
+  await page.evaluate(() => { window.__bb.tutorialSkip(); });
+});
+
+test("Read: the sixteen pages, Back to the choice, then the offer: Yes is the lesson, Later the ready page", async ({ desk: page }) => {
+  await firstChoice(page);
+  await tapped(page, "ask:read");
+  let s = await shownNow(page);
+  expect([s.scene, s.step, s.pending, s.ids.sort()]).toEqual(["tutorial_pics", "pics", "game1", ["scene:back", "scene:next"]]);
+  await tapped(page, "scene:back");                      // Back on the first page
+  expect((await shownNow(page)).scene).toBe("tutorial_choose");
+  await tapped(page, "ask:read");
+  for (let i = 1; i < PICS_PAGES; i++) await tapped(page, "scene:next");
+  expect(await page.evaluate(() => [window.__bb.scene.page, window.__bb.buttonRects.find(q => q.id === "scene:next").text]), "the last page: more follows").toEqual([15, "Next ▶"]);
+  await tapped(page, "scene:next");
+  expect(await shownNow(page)).toEqual({ scene: "tutorial_offer", step: "offer", pending: "game1", ids: ["ask:yes", "ask:later"], title: "Now try it yourself?" });
+  expect(await page.evaluate(() => window.__bb.buttonRects.filter(q => q.id.startsWith("ask:")).map(q => q.text))).toEqual(["Yes!", "Later"]);
+  await page.mouse.click(20, 620);
+  await frames(page);
+  expect((await shownNow(page)).scene, "a tap beside the buttons answers nothing").toBe("tutorial_offer");
+  await tapped(page, "ask:yes");
+  expect((await state(page)).tutorial.step).toBe("game1");
+  await winLesson(page);
+  await frames(page);
+  expect((await shownNow(page)).scene, "the lesson, then the ready page").toBe("tutorial_ready");
+  await tapped(page, "scene:next");
+  expect((await state(page)).mode).toBe("map");
+  await firstChoice(page);
+  await tapped(page, "ask:read");
+  await readAll(page);
+  await tapped(page, "ask:later");
+  s = await shownNow(page);
+  expect([s.scene, s.pending]).toEqual(["tutorial_ready", undefined]);
+  await tapped(page, "scene:next");
+  expect((await state(page)).mode).toBe("map");
+});
+
+test("the choice and the offer by keys and pad; Skip and Escape end or go on as they should", async ({ desk: page }) => {
+  const ring = () => page.evaluate(() => window.__bb.sceneInfo.ring);
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch" })));
+  await firstChoice(page);
+  expect(await ring(), "a finger: no ring").toBe(null);
+  await page.keyboard.press("Shift");
+  await firstChoice(page);
+  expect(await ring(), "the keys: the ring is on Play from the start").toBe(0);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await frames(page);
+  expect((await shownNow(page)).scene, "Read by keys").toBe("tutorial_pics");
+  await page.keyboard.press("Escape");
+  await frames(page);
+  expect((await shownNow(page)).scene, "Escape on a page: the choice").toBe("tutorial_choose");
+  await stubPads(page);
+  await padPress(page, 13);
+  await padPress(page, 0);
+  await frames(page);
+  expect((await shownNow(page)).scene, "Read by the pad").toBe("tutorial_pics");
+  await readAll(page);
+  await padPress(page, 1);                               // B on the offer = Later
+  await frames(page);
+  expect((await shownNow(page)).scene).toBe("tutorial_ready");
+  await firstChoice(page);
+  expect(await ring(), "the pad: ringed from the start").toBe(0);
+  await padPress(page, 0);                               // A: the first button
+  await frames(page);
+  expect((await state(page)).tutorial.step).toBe("game1");
+  await page.evaluate(() => { delete navigator.getGamepads; window.__pads = []; window.__bb.tutorialSkip(); });
+  for (const how of ["button", "Escape"]) {
+    await firstChoice(page);
+    if (how === "button") await tapped(page, "ask:skip");
+    else await page.keyboard.press("Escape");
+    await frames(page);
+    const s = await state(page);
+    expect([s.mode, s.tutorial, s.seen.tutorial, s.seen.tutorialPending], `${how}: Skip on the choice`).toEqual(["map", null, true, "game1"]);
+  }
+});
+
+test("the words of the choice and the offer in four languages", { tag: "@fast" }, async ({ simPage: page }) => {
+  const r = await page.evaluate(() => ["en", "es", "pt", "ru"].map(l => { const t = window.__bb.I18N[l].learn; return [t.title, t.play, t.read, t.offer]; }));
+  expect(r).toEqual([
+    ["How shall we learn?", "Play", "With pictures", "Now try it yourself?"],
+    ["¿Cómo aprendemos?", "Jugando", "Con dibujos", "¿Ahora probás vos?"],
+    ["Como vamos aprender?", "Jogando", "Com figuras", "Agora quer tentar?"],
+    ["Как будем учиться?", "Играя", "По картинкам", "А теперь попробуем в игре?"],
+  ]);
 });
 
 // ---------- AC 2: an old save that has already seen the intro — the tutorial does not open by itself ----------
@@ -246,7 +365,7 @@ test("progress.seen.tutorial: old saves load without it, only true counts", { ta
   expect(r.old, "pre-SPEC-029 save: intro seen, tutorial not").toEqual([true, false]);
   expect([r.none, r.yes, ...r.junk]).toEqual([false, true, false, false]);
   expect(r.first, "fresh, seen intro, old save, old save without seen (plays already), tutorial seen").toEqual([true, false, false, false, false]);
-  expect(r.steps).toEqual(["game1", "ready"]);
+  expect(r.steps).toEqual(["choose", "pics", "offer", "game1", "ready"]);
   expect(r.cfg).toMatchObject({ hearts: 6, soloHearts: 3, hearMax: 3, stepMax: 45, speedMult: 0.6, pushCooldownMult: 2, itemEvery: 3, itemMax: 6, bananaShare: 0.4, kisses: 5, kits: 1, bothDownStand: 3 });
 });
 
@@ -327,7 +446,7 @@ test("AC 17: the whole tutorial changes nothing but seen.tutorial; a real Park 1
     return { p: JSON.parse(JSON.stringify(b.progress)), ledger: b.ledger().length };
   });
   // the whole tutorial: the lesson played by the autopilot for 40 s, then won, and the ready page
-  await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.seedRandom(11); b.openTutorial("map"); b.autopilot(true, "careful"); for (let i = 0; i < 40 * 60 && b.mode === "play"; i++) b.update(1 / 60); b.autopilot(false); });
+  await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.seedRandom(11); b.openTutorial("map", "game1"); b.autopilot(true, "careful"); for (let i = 0; i < 40 * 60 && b.mode === "play"; i++) b.update(1 / 60); b.autopilot(false); });
   if ((await state(page)).mode === "play") await winLesson(page);
   await page.evaluate(() => { window.__bb.sceneNext(); });
   const after = await page.evaluate(() => { const b = window.__bb; return { mode: b.mode, p: JSON.parse(JSON.stringify(b.progress)), ledger: b.ledger().length, stored: (b.save.flush(), JSON.parse(localStorage.getItem("bebebe-save")).progress) }; });
@@ -683,6 +802,20 @@ test("the target: a ring and an arrow over it on the screen, an edge arrow off i
   const last = await marks(page);
   expect([last.target, last.cue]).toEqual([null, null]);
   soft.done();
+});
+// SPEC-128 AC 4: the banana of step 5 is the one on the ground (tests/banana.spec.js): no second picture over the ring
+test("lesson step 5: the ring and the arrow round the banana, no picture of it on the 2D layer", async ({ desk: page }) => {
+  await lessonAt(page, 5);
+  expect((await marks(page)).target, "the target").toBeTruthy();
+  const drawn = await page.evaluate(async () => {
+    const { art } = await import("./src/client/art.js"), img = art("item_banana"), P = CanvasRenderingContext2D.prototype, real = P.drawImage, b = window.__bb;
+    let n = 0;
+    b.dropTextPictures();
+    P.drawImage = function (src, ...rest) { if (src === img && this.canvas.id === "game") n++; return real.call(this, src, ...rest); };
+    try { b.drawNow(); } finally { P.drawImage = real; }
+    return { has: !!img, n };
+  });
+  expect(drawn).toEqual({ has: true, n: 0 });
 });
 test("the target under a touch button: the edge arrow points to it", async ({ phone: page }) => {
   await lessonAt(page, 5);

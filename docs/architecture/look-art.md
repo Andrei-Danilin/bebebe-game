@@ -177,6 +177,12 @@ A big picture (the comics, the tutorial sheets, the map pages, the houses of the
   - `m.mats = { shirt, pants, shoes, face, stubble }`: own materials, safe to recolour.
   - `m.anchors = { head, top, torso, handL, handR }`: `head` is on the head top and tilts with it (hats); `top` is above the head in the rig and does not tilt (steam / hearts / cloud); `torso` is for outfits; `handL` / `handR` are in the palms, under the arm pivots. `m.headTop` / `m.outfitAnchor` are aliases of `top` / `torso`; `m.dad` lists the dad's parts.
 
+### Standing pictures and the banana
+
+- A standing picture is a flat quad whose origin is its bottom edge (`standing(draw, size, tex)` of `three/finds3d.js`; `drawPicture` fits a whole picture into the square texture; `repaint` replaces the texture). The snake and the banana are built so.
+- **Banana** (`three/sync.js`, `LOOK.BANANA_LOOK`): the picture `item_banana` tilted to the camera, its lower edge `fore` cells nearer the viewer than the peel's spot; no ring, no turning, no blob shadow (`userData.noBlob`). Without the picture the code paints a peel (`shape`), and the texture is painted again when the picture comes (`repaintOnce` of `finds3d.js`, as the sticker's). All peels copy one prototype, built and its shader compiled at the warm start (`warmBanana`).
+  Premultiplied alpha blending, so the see-through pixels do not darken the white outline; it writes depth and takes no fog. All bananas share the prototype's quad and texture: one draw call each.
+
 ### Houses
 
 - Built by `dressHouses(place)` from the level's `home` / `bighome` walls (`houseRect`, `houseDoors`); footprints and doors are those of the level.
@@ -281,7 +287,7 @@ Files: `quality.js`, `adaptive.js`, `three/tier.js`; numbers in `LOOK.QUALITY`.
 - **No shadow map.** `LOOK.QUALITY.*.shadow` is `{ desktop, touch }` like `dprCap`, and `touch` is 0 at every tier. `main.js` passes the device to `initThree(isTouch)`, which decides once whether the renderer has a shadow map (`shadowsOn()`, before the first shader compiles; `recreateRenderer` keeps it).
   On a touch device the sun casts none, `setShadowQuality` and the phone's moving shadow box (`applyCamera`) do nothing, and `batchMap` / `mergeModels` clear every `castShadow` / `receiveShadow` flag first (a receiving and a non-receiving mesh of one material would be two programs and two batches).
   The `castShadow` flags of pickups, stars and kisses follow `shadowsOn()` too (all other casters are cleared by the batching; one helper for them all is in the backlog).
-- **Blob shadows** (`three/blobs.js`). Under every character, the pickups and the stars there is a soft round blob: one `InstancedMesh` (one draw call) of a flat disc with a radial white-to-nothing texture drawn by code, colour `#2b2a3a` at 0.55 opacity so it still shows on the snow.
+- **Blob shadows** (`three/blobs.js`). Under every character, the pickups and the stars there is a soft round blob (none under a banana): one `InstancedMesh` (one draw call) of a flat disc with a radial white-to-nothing texture drawn by code, colour `#2b2a3a` at 0.55 opacity so it still shows on the snow.
   - Radius `BLOB_LOOK.little` 1.0 cells (the Big One 1.7, x `BOSS_SCALE` for a boss); set off 0.15 / 0.25 cells right and toward the viewer (a top-down view would hide a disc right under the feet).
   - It shrinks as the body rises (radius / (1 + rise x 0.8): a kid lying down, Dad on his back).
   - A kid on Dad's shoulders has none (Dad's is enough); trees, walls and houses have none.

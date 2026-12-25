@@ -806,3 +806,4 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-127) The phone HUD's level and timer plate ("Ур. 1 0:00") overflows by a few pixels at text scale 1.3.
 - (SPEC-127 review) "This kid can still take the sticker" is written in `src/core/finds.js` and `src/client/tips.js` (`stickerNear`): at a third use make it one helper.
 - (SPEC-127 review) `three/finds3d.js` (lines 45 and 53) and `ui/draw.js` (line 349) compute the sticker's cell centre by hand: use `cellCenter` of `core/grid.js`.
+- (SPEC-128 review) The standing-picture kit of `three/finds3d.js` (`quad`, `standing`, `drawPicture`, `repaint`, `repaintOnce`), used by the sticker, the snake and the banana: move it into its own small module.

@@ -51,7 +51,7 @@ export function syncBlobs() {
   }
   const bm = modelOf(G.big);
   if (bm && !G.big.inside) put(bm.root.position.x, bm.root.position.z, L.big * bossScale(G.big), bm.rig.position.y);   // (inside his house: none)
-  for (const pool of [itemMeshes, starMeshes]) for (const g of pool.values()) if (g.visible) put(g.position.x, g.position.z, L.item, g.userData.body.position.y);
+  for (const pool of [itemMeshes, starMeshes]) for (const g of pool.values()) if (g.visible && !g.userData.noBlob) put(g.position.x, g.position.z, L.item, g.userData.body.position.y);
   mesh.count = n;
   mesh.instanceMatrix.needsUpdate = true;
 }

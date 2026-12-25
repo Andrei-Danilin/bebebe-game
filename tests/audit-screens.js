@@ -159,6 +159,8 @@ function screensOf(b) {
     // SPEC-126: the three lesson layouts (move, tiptoe, kiss cue); every step's words are checked in tutorial.spec.js — a new game per step, size and language is slow in software
     ...[1, 2, 6].map(n => [`lesson step ${n}`, () => { fresh(); b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); while (b.tutorial.hint < n) { b.game.tut.t = b.CFG.TUTORIAL.stepMax; b.update(1 / 60); } }, { mode: "play", id: "tutorial:skip", cardless: true }]),
     ...["fresh", "open"].flatMap(o => b.STORY.map(c => [`story ${c.id} (${o})`, () => { if (o === "open") openAll(); else fresh(); b.resetMenus(); b.openStory(c.id, "home"); }, { mode: "story", id: "story:next" }])),
+    // SPEC-128: the choice of how to learn and the offer of the lesson after the pictures
+    ...[["tutorial_choose", "ask:play"], ["tutorial_offer", "ask:yes"]].map(([scene, id]) => [scene, () => { fresh(); b.resetMenus(); b.openScene(scene, null, { mark: false }); }, { mode: "scene", id, cardless: true }]),
     ["thanks card (the credits)", () => { fresh(); b.resetMenus(); b.openScene("ending", null, { mark: false }); b.sceneNext(); }, { mode: "scene", id: "scene:next", cardless: true }],   // SPEC-056 AC 14: "Who made the game" under "Thank you for playing!"
     ...b.SCENE_IDS.slice(0, 3).map(id => [`scene ${id}`, () => { fresh(); b.resetMenus(); b.openScene(id, null, { mark: false }); }, { mode: "scene", id: "scene:skip", cardless: true }])
   ];

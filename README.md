@@ -63,12 +63,18 @@ Every scene can be skipped and watched again in **Story** (▶ on the chapter pi
 
 ## The tutorial
 
-On the very first launch the comic is followed by a **short lesson you play**: you stand on a meadow and it asks for one
-thing at a time, with a glowing target, a picture of the control to use (finger, keys or gamepad) and two or three words:
-run, tiptoe, hug Dad, help your friend, lure Dad onto a banana, blow a kiss, then beat him yourself. You can't lose it,
-nobody gets stuck (a step moves on by itself after a while), and you can skip it. Then "You're ready!" and the level map
-with level 1 waiting. Nothing you do there changes your coins, stars, levels or things. On the Story's **❓ How to play**
-page, **Pictures** shows the tutorial's 16 picture pages and **Practice** plays the lesson again.
+On the very first launch the comic is followed by a question, **"How shall we learn?"**, with two big buttons:
+
+- **Play**: a **short lesson you play**. You stand on a meadow and it asks for one thing at a time, with a glowing
+  target, a picture of the control to use (finger, keys or gamepad) and two or three words: run, tiptoe, hug Dad, help
+  your friend, lure Dad onto a banana, blow a kiss, then beat him yourself. You can't lose it, nobody gets stuck (a step
+  moves on by itself after a while), and you can skip it.
+- **With pictures**: 16 picture pages with a few words each, then **"Now try it yourself?"** (**Yes!** plays the lesson,
+  **Later** goes on without it).
+
+Then "You're ready!" and the level map with level 1 waiting. **Skip** on the question goes straight to the map. Nothing
+you do there changes your coins, stars, levels or things. On the Story's **❓ How to play** page, **Pictures** shows the
+16 picture pages and **Practice** plays the lesson again.
 Since SPEC-029 Dad starts with **5 hearts** on Park 1 (one fewer on every level).
 
 ## Starting a level

@@ -21,7 +21,8 @@ import { syncTrick3D } from "./tricks3d.js";
 import { disposeTree, ownMat, part, sphere, syncPaper, toon } from "./materials.js";
 import { coinGroup, copyOf, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
 import { jokeOn } from "../secrets.js";
-import { syncFind } from "./finds3d.js";
+import { drawPicture, repaintOnce, standing, syncFind } from "./finds3d.js";
+import { art } from "../art.js";
 import { syncSnake } from "./snake3d.js";
 import { syncSecrets3D } from "./secrets3d.js";
 import { syncRain } from "./rain3d.js";
@@ -81,25 +82,43 @@ const ITEM_PARTS = {
     const sh = part(new THREE.CylinderGeometry(0.27, 0.27, 0.07, 22), "#3b82f6", 0.025); sh.rotation.x = Math.PI / 2; body.add(sh);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 6, 24), toon("#facc15")); body.add(rim);
     const star = part(new THREE.OctahedronGeometry(0.11), "#facc15", 0.012); star.scale.z = 0.35; star.position.z = 0.05; body.add(star);
-  },
-  banana(body) {                                         // лежит на земле
-    const b = part(new THREE.TorusGeometry(0.22, 0.075, 8, 18, Math.PI * 0.85), "#facc15", 0.02); b.rotation.x = -Math.PI / 2; body.add(b);
-    const tip = new THREE.Mesh(sphere(0.045, 6, 5), toon("#7c4a1e")); tip.position.set(0.22, 0, 0); body.add(tip);
-    for (const k of [-1, 1]) { const peel = part(new THREE.ConeGeometry(0.06, 0.2, 5), "#fde047", 0.012); peel.rotation.set(Math.PI / 2, 0, k * 0.8); peel.position.set(-0.2, 0, k * 0.08); body.add(peel); }
   }
 };
 function buildItem(kind) {
   const own = makeWorldItemMesh(kind);                   // SPEC-043: the world's own item
   const g = own || new THREE.Group(), body = own ? own.userData.body : new THREE.Group();
   if (!own) { g.add(body); ITEM_PARTS[kind](body); }
-  if (kind !== "banana" && !LYING_KINDS.includes(kind)) g.add(hoverRing());   // the ones you run into hover on a ring, like the pickups
+  if (!LYING_KINDS.includes(kind)) g.add(hoverRing());   // the ones you run into hover on a ring, like the pickups
   body.name = "body";
   g.traverse(o => { if (o.isMesh) o.castShadow = shadowsOn(); });
   joinParts(body);
   return g;
 }
 const linkItem = g => { g.userData.body = g.getObjectByName("body"); g.userData.ring = g.getObjectByName("ring"); };
-const makeItemMesh = kind => copyOf(`item|${kind}|${shadowsOn()}`, () => buildItem(kind), linkItem);
+// SPEC-128: a banana peel is no model but the drawn one (item_banana) standing on the grass, tilted to the camera; without the picture the code paints a simple peel. All bananas share the prototype's quad and texture
+const BANANA_ART = "item_banana";
+function paintBanana(c) {
+  const B = LOOK.BANANA_LOOK, img = art(BANANA_ART), t = B.tex;
+  if (img) { drawPicture(c, img, t); return; }
+  c.lineWidth = t * B.inkW; c.strokeStyle = B.ink; c.fillStyle = B.peel; c.lineJoin = "round";
+  c.beginPath();
+  B.shape.forEach(([x, y], i) => c[i ? "lineTo" : "moveTo"](x * t, y * t));
+  c.closePath(); c.fill(); c.stroke();
+}
+function buildBanana() {
+  const B = LOOK.BANANA_LOOK, g = new THREE.Group(), picture = !!art(BANANA_ART), body = standing(paintBanana, B.size, B.tex), mat = body.material;
+  body.name = "body"; body.rotation.x = B.tilt; body.position.set(0, B.lift, B.fore);
+  g.userData.noBlob = true;                               // (a sticker on the grass: a soft disc under it would lie beside it)
+  // clean edges: the texture's colours come multiplied by their alpha and are blended so, else the see-through pixels round the sticker would darken its white outline
+  mat.map.premultiplyAlpha = true; mat.blending = THREE.CustomBlending; mat.blendSrc = THREE.OneFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor;
+  mat.depthWrite = true; mat.fog = false; mat.userData.pic = picture;   // (depth: nothing on the ground behind is drawn over it; no fog: its colours stay the picture's)
+  g.add(body);
+  return g;
+}
+const makeBanana = () => copyOf("item|banana", buildBanana, linkItem);   // (one for every tier: it casts no shadow)
+const makeItemMesh = kind => (kind === "banana" ? makeBanana() : copyOf(`item|${kind}|${shadowsOn()}`, () => buildItem(kind), linkItem));
+/** warm.js, at the start: the banana's prototype is built and its shader compiled, so the first peel in play is no hitch */
+export const warmBanana = () => renderer.compileAsync(makeBanana(), camera, scene);
 function syncItems(t) {
   const alive = new Set(G.items.map(it => it.id));
   for (const [id, g] of itemMeshes) if (!alive.has(id)) { itemGroup.remove(g); disposeTree(g); itemMeshes.delete(id); }
@@ -108,7 +127,8 @@ function syncItems(t) {
     if (!g) { g = makeItemMesh(it.kind); itemGroup.add(g); itemMeshes.set(it.id, g); }
     g.position.set(P(it.x), 0, P(it.y));
     const body = g.userData.body;
-    if (it.kind === "banana" || LYING_KINDS.includes(it.kind)) { body.position.y = it.kind === "banana" ? 0.08 : 0; body.rotation.y = it.id; }
+    if (it.kind === "banana") repaintOnce(body, BANANA_ART, paintBanana, LOOK.BANANA_LOOK.tex);   // (it stands as built: no turning)
+    else if (LYING_KINDS.includes(it.kind)) { body.position.y = 0; body.rotation.y = it.id; }
     else { body.position.y = 0.5 + Math.sin(t * 3 + it.id) * 0.08; body.rotation.y = t * 2; }
     if (g.userData.ring) g.userData.ring.material.opacity = 0.35 + Math.sin(t * 4) * 0.2;
     g.visible = !(it.life - it.t < 3 && Math.floor(t * 8) % 2);

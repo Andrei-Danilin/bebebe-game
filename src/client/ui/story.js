@@ -11,9 +11,10 @@ import { lockedText } from "../menus.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
-import { openPictures, openPractice } from "../tutorial.js";
-import { sheetArt } from "../tutorial-data.js";
-import { btnWide, fitButton, homeButton, layoutRow } from "./btnlayout.js";
+import { learnByPlaying, openPictures, openPractice, skipLesson, tutorialNext } from "../tutorial.js";
+import { asking, sheetArt, tutorial } from "../tutorial-data.js";
+import { ringDraw, ringHides, ringKey, ringList, ringPad } from "./ring.js";
+import { btnWide, fitButton, homeBtnWide, homeButton, layoutRow } from "./btnlayout.js";
 import { circle, fillStroke, heartPath, regButton, rr } from "./draw.js";
 import { drawArtFit, emojiAt, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
 import { menuFrame } from "./menu.js";
@@ -265,7 +266,40 @@ function drawThanks(area, g, n) {
   }
   ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: "thanks", caption: null, crop: null };
 }
+// ---------- SPEC-128: the two questions of the first launch — a title over two big buttons of one size, each with a picture: the choice of how to learn (with «Пропустить») and the offer of the lesson after the pictures ----------
+const ASK = Object.freeze({
+  tutorial_choose: () => ({ title: L().learn.title, skip: true, buttons: [
+    { id: "ask:play", icon: "menu_play", text: L().learn.play, color: "play", act: learnByPlaying },
+    { id: "ask:read", icon: "menu_story", text: L().learn.read, color: "storyBtn", act: tutorialNext }] }),
+  tutorial_offer: () => ({ title: L().learn.offer, skip: false, buttons: [
+    { id: "ask:yes", icon: "menu_play", text: L().tutorialResumeYes, color: "play", act: learnByPlaying },
+    { id: "ask:later", icon: "ui_skip", text: L().tutorialResumeLater, color: "back", act: skipLesson }] }),
+});
+function drawAsk() {
+  const M = LOOK.MENU_LOOK, S = M.ask, st = ui.ask, { X0, X1, Y0, Y1, g, B } = menuFrame();
+  const q = ASK[ui.storyScene.id](), minMain = PHONE ? minPx("main") : 13;
+  const title = fitLine(q.title, PHONE ? cpx(S.phoneTitle) : S.title, minMain, X1 - X0);
+  lineAt("scene:title", title, (X0 + X1) / 2, Y0 + B / 2, M.title);
+  const h = PHONE ? cpx(S.phoneH) : S.h, gap = PHONE ? g * 2 : S.gap;
+  const w = Math.min(X1 - X0, Math.max(PHONE ? cpx(S.phoneW) : S.w, ...q.buttons.map(b => homeBtnWide(b.text, "homePlay", h))));
+  const top = Y0 + B, room = Y1 - B - top, y0 = top + Math.max(g, (room - 2 * h - gap) / 2), x = (X0 + X1 - w) / 2;
+  q.buttons.forEach((b, i) => homeButton(x, y0 + i * (h + gap), w, h, { ...b, emoji: "", color: M[b.color], act: ringHides(st, b.act) }, "homePlay"));
+  ui.buttons.find(b => b.id === q.buttons[0].id).main = true;
+  if (q.skip) fitButton(X0, Y1 - B, btnWide(B * 2, L().sceneSkip, "normal", B), B, L().sceneSkip, M.back, ringHides(st, sceneSkip), "normal").id = "ask:skip";
+  ringDraw(st, ringList("ask:"));
+  ui.sceneInfo = { id: ui.storyScene.id, page: 0, pages: 1, title: q.title, ring: st.ring ? st.focus : null };
+}
+export const askKey = code => ringKey(code, ui.ask, "ask:");
+export const askPad = b => ringPad(b, ui.ask, "ask:", goBack);
+// «Дальше», or what the last page's button does: «Играть» before a level, else «Готово» (SPEC-128: after the last picture of the first launch comes the offer: «Дальше»)
+function nextLabel(last, before, viewer) {
+  if (!last || (viewer && tutorial)) return L().sceneNext + " ▶";
+  return before ? "▶ " + L().play : L().ok;
+}
+// the shape of the shown part of a page's picture (none: the screen's)
+const aspectOf = (img, cr) => (img ? (img.width * cr[2]) / (img.height * cr[3]) : 16 / 9);
 export function drawScene() {
+  if (asking()) { drawAsk(); return; }                       // SPEC-128
   if (!ui.storyScene) return;
   const M = LOOK.MENU_LOOK, S = M.scene;
   const { X0, X1, Y0, Y1, g, B } = menuFrame();
@@ -274,13 +308,13 @@ export function drawScene() {
   // нижний ряд: «Пропустить» слева (на последней странице длинной заставки её нет), точки страниц, справа «Дальше» / «Играть» / «Готово»
   const by = Y1 - B, bw = PHONE ? Math.min((X1 - X0) * 0.36, Math.max(B * 2.8, cpx(150))) : S.btnW;
   const viewer = ui.storyScene.back;                           // SPEC-032: листалка «Картинки» — «◀ Назад» вместо «Пропустить»
-  const nextText = last ? (before ? "▶ " + L().play : L().ok) : L().sceneNext + " ▶";
+  const nextText = nextLabel(last, before, viewer);
   sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, !viewer && last && n > 1 && !ui.storyScene.skip);
   if (n > 1) pageDots({ n, cur: ui.storyScene.page, cx: (X0 + X1) / 2, cy: by + B / 2, colourOf: i => (i === ui.storyScene.page ? M.title : M.panel) });
   const area = { x: X0, y: Y0, w: X1 - X0, h: by - g - Y0 };
   if (pg.thanks) { drawThanks(area, g, n); return; }          // «Спасибо, что играли!», кто сделал, пирожное (как в конце истории)
   const img = art(pg.art), cr = pg.crop || [0, 0, 1, 1];
-  const aspect = img ? (img.width * cr[2]) / (img.height * cr[3]) : 16 / 9;
+  const aspect = aspectOf(img, cr);
   // SPEC-031: подпись меряется первой (кегль × масштаб экрана, мельче до самого мелкого), картинка — на остальном месте
   const size = PHONE ? storyPx(S.phoneText) : S.text, min = storyMin(14);
   let pic, tx, tW, ty, b, bubbles = [], panel = null, pieces = null, fit, picShare;

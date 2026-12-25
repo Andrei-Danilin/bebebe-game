@@ -1,6 +1,6 @@
 // SPEC-049: the card after a first-launch tutorial that was left before its end: "Shall we finish learning how to play?" — once, on the home
 // screen after the language screen and the comic. The flag (seen.tutorialPending) is cleared when the card is SHOWN and the stop kept here, so a reload
-// or a closed app with the card open never asks again; Yes starts the lesson, Later (the button, Escape, pad B, the
+// or a closed app with the card open never asks again; Yes opens the choice of how to learn, Later (the button, Escape, pad B, the
 // system Back — its data-back) just closes it (the tutorial stays under How to play → Practice). A DOM card (ui/card.js showCard: keys and pad work like
 // on the other cards, the highlight starts on Yes). Client module.
 

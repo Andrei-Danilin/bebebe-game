@@ -39,7 +39,7 @@ export function drawTipTarget(t) {
   drawTarget(mark.o, mark.row, t);
   ui.meetTipDrawn.mark = toScreen(mark.o.x, mark.o.y);
 }
-// a pulsing ring at o with a bouncing arrow; look: { ring, arrowH, item?, under? } (LOOK.LESSON_LOOK.steps)
+// a pulsing ring at o with a bouncing arrow; look: { ring, arrowH, under?, item? } (LOOK.LESSON_LOOK.steps; item: the picture over the ring — a tip's sticker)
 function drawTarget(o, look, t) {
   const L = LOOK.LESSON_LOOK, { ring, item } = look, r = ring * CELL * (1 + L.pulse * wave(t, L.period));
   ctx.beginPath();
