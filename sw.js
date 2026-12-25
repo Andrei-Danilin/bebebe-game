@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "eec2b27c4b";
+const SRC_HASH = "5ff46b0980";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,7 +44,7 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=a583b2319f", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=3a869409cf", "./src/client/finds.js?v=baeac0ef13", "./src/client/flow.js?v=6cf97d7f1b",
   "./src/client/fx.js?v=1847742e56", "./src/client/input.js?v=42df631dc7", "./src/client/inset.js?v=601de0a18f",
-  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=e968b13ca8",
+  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=2e607420c1",
   "./src/client/main.js?v=d8b75fb4a6", "./src/client/menus.js?v=5fd220633e", "./src/client/move.js?v=a33d4ebbdb",
   "./src/client/names.js?v=a5cbbe05a8", "./src/client/native.js?v=5091e9d31f", "./src/client/nav.js?v=08a90c5aca",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=2bcc3b9050",
@@ -54,7 +54,7 @@ const PRECACHE_SRC = [
   "./src/client/outfits.js?v=528b206a62", "./src/client/payout.js?v=1d95060e33", "./src/client/perf.js?v=f6e32fb8a7",
   "./src/client/ports.js?v=9517df1630", "./src/client/preview-data.js?v=be1f617a6a",
   "./src/client/progress.js?v=a11e12b8d7", "./src/client/quality.js?v=24babeff8e",
-  "./src/client/reset.js?v=82cc3e9c45", "./src/client/resume.js?v=f9716045cf", "./src/client/rewards.js?v=7e5d75ab73",
+  "./src/client/reset.js?v=82cc3e9c45", "./src/client/resume.js?v=9a54426f6f", "./src/client/rewards.js?v=7e5d75ab73",
   "./src/client/save.js?v=3f855996ee", "./src/client/scenes.js?v=4b6fa1f37a",
   "./src/client/screen-art.js?v=40926580af", "./src/client/screen.js?v=87324e6549",
   "./src/client/secrets.js?v=e5f597c849", "./src/client/shop.js?v=ca05cf2eb9", "./src/client/sound.js?v=45aab46e33",
@@ -73,7 +73,7 @@ const PRECACHE_SRC = [
   "./src/client/three/tier.js?v=b91a1850db", "./src/client/three/tricks3d.js?v=925673a290",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tips.js?v=b40386802a",
   "./src/client/tutorial-data.js?v=816d672f41", "./src/client/tutorial.js?v=be0e27ea42",
-  "./src/client/ui/artdraw.js?v=dd720fc3e0", "./src/client/ui/btnlayout.js?v=6b53529402",
+  "./src/client/ui/artdraw.js?v=dd720fc3e0", "./src/client/ui/btnlayout.js?v=d6e843c3ca",
   "./src/client/ui/canvas.js?v=ce7f5ae07f", "./src/client/ui/card.js?v=83e942ee4e",
   "./src/client/ui/character/album.js?v=3ca5f158e7", "./src/client/ui/character/items.js?v=35155f1309",
   "./src/client/ui/character/progress.js?v=186938203c", "./src/client/ui/character/tabs.js?v=70990ea65f",
@@ -91,9 +91,9 @@ const PRECACHE_SRC = [
   "./src/client/ui/panel.js?v=e4eff313c7", "./src/client/ui/paper.js?v=be30613fc2",
   "./src/client/ui/phone.js?v=f7b38bc87e", "./src/client/ui/picture.js?v=deb3f8caca",
   "./src/client/ui/rain.js?v=f1cf823fdc", "./src/client/ui/ring.js?v=3cce2bdd16",
-  "./src/client/ui/screens.js?v=1d8f4d1079", "./src/client/ui/secrets-draw.js?v=cefaf90bf8",
+  "./src/client/ui/screens.js?v=012ce44575", "./src/client/ui/secrets-draw.js?v=cefaf90bf8",
   "./src/client/ui/settings.js?v=32a3b1a82e", "./src/client/ui/sticker.js?v=c74e70a97b",
-  "./src/client/ui/stop.js?v=172924d623", "./src/client/ui/story.js?v=7668f743f8",
+  "./src/client/ui/stop.js?v=172924d623", "./src/client/ui/story.js?v=c98b8707e8",
   "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=72624f0df4", "./src/client/ui/win.js?v=915dd1f311",
   "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49",
   "./src/core/active.js?v=32f9ef8fd6", "./src/core/autopilot.js?v=41906fb378", "./src/core/big.js?v=551302ce90",

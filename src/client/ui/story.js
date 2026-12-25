@@ -14,7 +14,7 @@ import { ui } from "../state.js";
 import { learnByPlaying, openPictures, openPractice, skipLesson, tutorialNext } from "../tutorial.js";
 import { asking, sheetArt, tutorial } from "../tutorial-data.js";
 import { ringDraw, ringHides, ringKey, ringList, ringPad } from "./ring.js";
-import { btnWide, fitButton, homeButton, layoutRow } from "./btnlayout.js";
+import { btnWide, fitButton, homeBtnWide, homeButton, layoutRow } from "./btnlayout.js";
 import { circle, fillStroke, heartPath, regButton, rr } from "./draw.js";
 import { drawArtFit, emojiAt, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
 import { menuFrame } from "./menu.js";
@@ -281,8 +281,7 @@ function drawAsk() {
   const title = fitLine(q.title, PHONE ? cpx(S.phoneTitle) : S.title, minMain, X1 - X0);
   lineAt("scene:title", title, (X0 + X1) / 2, Y0 + B / 2, M.title);
   const h = PHONE ? cpx(S.phoneH) : S.h, gap = PHONE ? g * 2 : S.gap;
-  const pic = h * (M.home.btnIconGap + M.home.btnIcon + M.home.btnLabelGap);   // what homeButton needs beside the words
-  const w = Math.min(X1 - X0, Math.max(PHONE ? cpx(S.phoneW) : S.w, ...q.buttons.map(b => btnWide(0, b.text, "homePlay", h) + pic)));
+  const w = Math.min(X1 - X0, Math.max(PHONE ? cpx(S.phoneW) : S.w, ...q.buttons.map(b => homeBtnWide(b.text, "homePlay", h))));
   const top = Y0 + B, room = Y1 - B - top, y0 = top + Math.max(g, (room - 2 * h - gap) / 2), x = (X0 + X1 - w) / 2;
   q.buttons.forEach((b, i) => homeButton(x, y0 + i * (h + gap), w, h, { ...b, emoji: "", color: M[b.color], act: ringHides(st, b.act) }, "homePlay"));
   ui.buttons.find(b => b.id === q.buttons[0].id).main = true;
@@ -297,8 +296,8 @@ function nextLabel(last, before, viewer) {
   if (!last || (viewer && tutorial)) return L().sceneNext + " ▶";
   return before ? "▶ " + L().play : L().ok;
 }
-export const drawSceneScreen = () => (asking() ? drawAsk() : drawScene());
-function drawScene() {
+export function drawScene() {
+  if (asking()) { drawAsk(); return; }                       // SPEC-128
   if (!ui.storyScene) return;
   const M = LOOK.MENU_LOOK, S = M.scene;
   const { X0, X1, Y0, Y1, g, B } = menuFrame();
