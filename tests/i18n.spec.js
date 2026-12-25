@@ -360,8 +360,10 @@ test("first launch: the language screen, English highlighted (Enter picks it), t
     await page.waitForFunction(() => window.__bb.mode === "scene");
     let s = await page.evaluate(() => ({ lang: window.__bb.lang, scene: window.__bb.scene, saved: JSON.parse(localStorage.getItem("bebebe-save")).lang }));
     expect([s.lang, s.scene.id, s.saved]).toEqual(["en", "intro", "en"]);
-    // the intro skipped → the lesson (SPEC-126), skipped from its pause → the Park map
+    // the intro skipped → the choice (SPEC-128) → Play: the lesson (SPEC-126), skipped from its pause → the Park map
     await page.keyboard.press("Escape");
+    await frames(page);
+    await page.keyboard.press("Enter");
     await frames(page);
     s = await page.evaluate(() => ({ mode: window.__bb.mode, scene: window.__bb.scene, tutorial: window.__bb.tutorial }));
     expect([s.mode, s.scene, s.tutorial && s.tutorial.step]).toEqual(["play", null, "game1"]);

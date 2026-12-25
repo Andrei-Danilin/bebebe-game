@@ -19,6 +19,8 @@ import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
 import { albumKey, albumPad } from "./ui/character/album.js";
 import { homeKey, homePad } from "./ui/home.js";
 import { OK } from "./ui/ring.js";
+import { askKey, askPad } from "./ui/story.js";
+import { asking } from "./tutorial-data.js";
 import { chooseLang, moveLangSel } from "./ui/lang.js";
 import { onlineKey, onlinePad } from "./ui/online.js";
 import { grownupsKey, grownupsPad } from "./ui/grownups-screen.js";
@@ -86,12 +88,13 @@ const actionsOf = () => ({   // (built at each press: the pad numbers are read f
   lose: endKeys(retryAfterLoss),   // SPEC-110: Enter / A: try again (online: back to the room), Q / B: the map
 });
 // the screens that have a ring (ui/ring.js: the arrows move it, Enter / Space press it) and the home screen: [keys, pad] — each answers true when it pressed something
-const RINGS = { home: [homeKey, homePad], online: [onlineKey, onlinePad], settings: [settingsKey, settingsPad], grownups: [grownupsKey, grownupsPad], album: [albumKey, albumPad] };
+const RINGS = { home: [homeKey, homePad], online: [onlineKey, onlinePad], settings: [settingsKey, settingsPad], grownups: [grownupsKey, grownupsPad], album: [albumKey, albumPad], ask: [askKey, askPad] };
 // the table's name of the screen: the Album is a screen of its own for the keys and the pad (←/→ turn its pages) and for a swipe (SPEC-076); the "New here!" card, the wardrobe's "New" card and How to play too
 function inputMode() {
   if (mode === "shop" && ui.newItems.length) return "newItems";
   if (mode === "shop" && ui.shopTab === "album") return "album";
   if (mode === "levelCard" && ui.tip) return "tip";
+  if (asking()) return "ask";                             // SPEC-128: a question has a ring, not the comic's keys
   return mode === "story" && ui.storyPage === "rules" ? "storyRules" : mode;
 }
 function cardBack() {   // what a tap beside the card on screen closes (null: no card)
@@ -130,6 +133,8 @@ export const buttonKey = b => b.id || b.act.name;   // the one name of a button:
 const tap = () => playSound("tap");
 // SPEC-047: a button press — its click sound (tap / back / page), then its action
 const press = hit => { clickSound(hit); hit.act(); };
+// SPEC-022: тап по заставке — дальше (SPEC-128: вопрос ждёт кнопку)
+const sceneTap = () => { if (!asking()) sceneNext(); };
 let pendingUp = null;   // кнопка, которая срабатывает на отпускании (поле имени: iOS даёт фокус только в pointerup/click)
 
 const endStick = e => sticks.delete(e.pointerId);
@@ -299,7 +304,7 @@ export function initInput() {
     if (!hit && ui.cardRect && !(p.x >= ui.cardRect.x && p.x <= ui.cardRect.x + ui.cardRect.w && p.y >= ui.cardRect.y && p.y <= ui.cardRect.y + ui.cardRect.h)) { const close = cardBack(); if (close) { close(); return; } }   // SPEC-042: a tap beside the "New here!" card closes only it (SPEC-120: and the wardrobe's)
     if (hit && hit.onUp) { pendingUp = { id: buttonKey(hit), pointerId: e.pointerId }; return; }
     if (hit) { press(hit); return; }
-    if (mode === "scene") { sceneNext(); return; }      // SPEC-022: тап по заставке — дальше
+    if (mode === "scene") { sceneTap(); return; }
     if (mode === "play" && e.pointerType !== "mouse") {
       if (PHONE && p.x > UW * LOOK.STICK_ZONE) return;   // телефон: справа — только кнопки
       const player = G.players === 2 && p.x > UW / 2 ? 1 : 0;

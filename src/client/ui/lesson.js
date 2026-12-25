@@ -10,7 +10,7 @@ import { mode, ui } from "../state.js";
 import { meetTipTarget } from "../tips.js";
 import { toScreen } from "../three/camera.js";
 import { tutorialHintOn } from "../tutorial-data.js";
-import { artOr, drawArtFit } from "./artdraw.js";
+import { artOr } from "./artdraw.js";
 import { circle, drawKiss, fillStroke, rr, stickBase } from "./draw.js";
 import { cpx, phoneOccluders, phoneTopBar, px } from "./layout.js";
 import { drawEdgeArrows, inView } from "./minimap.js";

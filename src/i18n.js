@@ -102,6 +102,7 @@ export const I18N = {
     resetAsk: "Reset all progress?", leaveAsk: "Leave the game?", yes: "Yes", no: "No", exit: "Exit", restoreCopy: "Restore an older copy", eraseAll: "Erase all data on this device", eraseFailed: "Erasing did not work: this device kept some data. Try again?", errorLog: "Error log", copy: "Copy", version: "Version",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Shall we finish learning how to play?", tutorialResumeYes: "Yes!", tutorialResumeLater: "Later",
+    learn: { title: "How shall we learn?", play: "Play", read: "With pictures", offer: "Now try it yourself?" },   // SPEC-128
     // SPEC-014: the farewell page of the old address (scripts/farewell.js inlines the first three) and the new site's "which progress do we keep?" card
     siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again",
     moveTitle: "Which progress do we keep?", keepThis: "Keep this one", useMoved: "Use the moved one",
@@ -282,6 +283,7 @@ export const I18N = {
     resetAsk: "¿Borrar todo el progreso?", leaveAsk: "¿Salir del juego?", yes: "Sí", no: "No", exit: "Salir", restoreCopy: "Volver a una copia anterior", eraseAll: "Borrar todos los datos de este dispositivo", eraseFailed: "No se pudo borrar: este dispositivo guardó algunos datos. ¿Probás de nuevo?", errorLog: "Errores", copy: "Copiar", version: "Versión",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "¿Terminamos de aprender a jugar?", tutorialResumeYes: "¡Sí!", tutorialResumeLater: "Después",
+    learn: { title: "¿Cómo aprendemos?", play: "Jugando", read: "Con dibujos", offer: "¿Ahora probás vos?" },   // SPEC-128
     siteMoved: "¡El juego se mudó!", tapContinue: "Tocá para continuar", reinstallHint: "Abrí el nuevo enlace y volvé a agregar el juego a tu pantalla de inicio",
     moveTitle: "¿Qué progreso guardamos?", keepThis: "Quedarme con este", useMoved: "Usar el que llegó",
     moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!", farewellPrivacy: "Esta página solo pasa tus partidas al sitio nuevo y no nos envía nada. El servicio que aloja esta dirección vieja puede registrar las visitas.", updateNow: "Actualizar ahora", updateNeedsInternet: "Para actualizar hace falta internet. Revisalo y probá de nuevo.", updateFailedNote: "La actualización no está lista ahora. Probá de nuevo en un rato.", updateAgain: "No salió — tocá para probar de nuevo",
@@ -453,6 +455,7 @@ export const I18N = {
     resetAsk: "Apagar todo o progresso?", leaveAsk: "Sair do jogo?", yes: "Sim", no: "Não", exit: "Sair", restoreCopy: "Voltar para uma cópia anterior", eraseAll: "Apagar todos os dados deste aparelho", eraseFailed: "Não deu para apagar: este aparelho guardou alguns dados. Tentar de novo?", errorLog: "Erros", copy: "Copiar", version: "Versão",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Vamos terminar de aprender a jogar?", tutorialResumeYes: "Sim!", tutorialResumeLater: "Depois",
+    learn: { title: "Como vamos aprender?", play: "Jogando", read: "Com figuras", offer: "Agora quer tentar?" },   // SPEC-128
     siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial",
     moveTitle: "Qual progresso vamos manter?", keepThis: "Ficar com este", useMoved: "Usar o que veio",
     moveCodeHint: "Ou copie este código e cole na página dos adultos do jogo novo", moveCopy: "Copiar", moveCopied: "Copiado!", farewellPrivacy: "Esta página apenas leva seus jogos salvos para o site novo e não nos envia nada. O serviço que hospeda este endereço antigo pode registrar as visitas.", updateNow: "Atualizar agora", updateNeedsInternet: "Para atualizar é preciso internet. Confira a conexão e tente de novo.", updateFailedNote: "A atualização não está pronta agora. Tente de novo daqui a pouco.", updateAgain: "Não deu certo — toque para tentar de novo",
@@ -623,6 +626,7 @@ export const I18N = {
     resetAsk: "Сбросить весь прогресс?", leaveAsk: "Выйти из игры?", yes: "Да", no: "Нет", exit: "Выйти", restoreCopy: "Вернуть более старую копию", eraseAll: "Стереть все данные на этом устройстве", eraseFailed: "Не получилось стереть: на устройстве остались данные. Попробовать ещё раз?", errorLog: "Ошибки", copy: "Копировать", version: "Версия",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Доучимся играть?", tutorialResumeYes: "Да!", tutorialResumeLater: "Потом",
+    learn: { title: "Как будем учиться?", play: "Играя", read: "По картинкам", offer: "А теперь попробуешь сам?" },   // SPEC-128
     siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран",
     moveTitle: "Какой прогресс оставим?", keepThis: "Оставить этот", useMoved: "Взять перенесённый",
     moveCodeHint: "Или скопируй этот код и вставь его на странице для взрослых в новой игре", moveCopy: "Скопировать", moveCopied: "Скопировано!", farewellPrivacy: "Эта страница только переносит твои сохранения на новый сайт и ничего нам не отправляет. Сервис, на котором хранится этот старый адрес, может записывать посещения.", updateNow: "Обновить сейчас", updateNeedsInternet: "Для обновления нужен интернет. Проверь его и попробуй ещё раз.", updateFailedNote: "Обновление сейчас не готово. Попробуй ещё раз чуть позже.", updateAgain: "Не получилось — нажми, чтобы повторить",

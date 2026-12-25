@@ -3,23 +3,28 @@
 // state through the setters and read the pages, tutorial.js (above them) moves between the steps. Client module.
 import { CFG, WORLDS } from "../core/config.js";
 import { L } from "../i18n.js";
+import { ASK_SCENES } from "../story.js";
 import { LOOK } from "./look.js";
 import { isTouch, PHONE } from "./screen.js";
-import { mode } from "./state.js";
+import { mode, ui } from "./state.js";
 import { G } from "../core/active.js";
 
 // SPEC-029 / SPEC-126: обучение (подробно — у openTutorial): идёт ли, и будет ли следующая локальная игра уроком
 export let tutorial = null;
 // The next local game is built as the lesson (the game holds its own copy) — false: a normal level
 export let lessonDue = false;
-// ---------- SPEC-126: обучение — играбельный урок из 7 шагов (core/practice.js) → «Ты готов!» → конец ----------
+// ---------- SPEC-126 / 128: обучение — выбор «как будем учиться?» → играбельный урок из 7 шагов (core/practice.js) или 16 картинок и предложение урока → «Ты готов!» → конец ----------
 // Решение Андрея: после комикса при самом первом запуске, с «Пропустить»; пересмотр — «Тренировка» на странице «Как играть».
 // tutorial — идёт обучение { i — шаг из steps, back — куда в конце («map» — карта уровней, «story» — «Как играть»),
 // keep — мир, уровень и число игроков меню (урок играет свою карту одним игроком; в конце всё как было) } или null.
 // Урок без награды: rewardDue = false (ни монеток, ни звёзд, ни уровней); победа — дальше по обучению, а не экран победы.
 // the lesson's step: the id a save keeps as the stop (seen.tutorialPending, TUTORIAL_STOPS of story.js)
 export const LESSON_STEP = "game1";
-export const TUTORIAL_STEPS = Object.freeze([LESSON_STEP, "ready"]);
+export const TUTORIAL_STEPS = Object.freeze(["choose", LESSON_STEP, "ready"]);
+// SPEC-128: «Читать» — 16 картинок, потом предложение урока
+export const READ_STEPS = Object.freeze(["pics", "offer", "ready"]);
+// the screen is a question: the choice or the offer (ui/story.js drawAsk)
+export const asking = () => mode === "scene" && !!ui.storyScene && ASK_SCENES.includes(ui.storyScene.id);
 // SPEC-032: «Тренировка» на «Как играть» — только урок
 export const PRACTICE_STEPS = Object.freeze([LESSON_STEP]);
 export const tutorialStep = () => (tutorial ? tutorial.steps[tutorial.i] : null);
@@ -38,6 +43,7 @@ export const sheetAfter = name => (SHEET_ORDER.includes(name) ? SHEET_ORDER[SHEE
 // страницы листа sh («a»…«d»: четыре клетки картинки tutorial_<sh>, подпись под каждой) или «ready» (одна страница)
 export function tutorialPages(sh) {
   if (sh === "pics") return SHEETS.flatMap(tutorialPages);   // SPEC-032: «Картинки» — все страницы листов A1…D4 подряд
+  if (sh === "choose" || sh === "offer") return [{}];       // SPEC-128: a question, no picture of its own
   const T = L().tut, F = CFG.TUTORIAL_LOOK.pages;
   if (sh === "ready") return [{ art: READY_ART, crop: null, text: T.ready, fallback: F.ready }];   // дети и подобревший папа
   const texts = sh === "a" ? T.a(PHONE || isTouch ? T.tiptoeTouch : T.tiptoeKey) : T[sh];

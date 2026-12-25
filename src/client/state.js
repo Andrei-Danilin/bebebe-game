@@ -39,6 +39,7 @@ export const ui = {
   settings: { focus: /** @type {null | number} */ (null), ring: false, pick: /** @type {null | string} */ (null) },
   settingsInfo: /** @type {any} */ (null),   // tests
   grown: { focus: /** @type {null | number} */ (null), ring: false },   // SPEC-075: as `settings`
+  ask: { focus: /** @type {null | number} */ (null), ring: false },     // SPEC-128: the ring of the choice of how to learn and of the offer
   menuSpin: 0,   // SPEC-012: view angle only, big.dir untouched
   buttons: [],
   // SPEC-025: buttonsGen = the screenSeq this frame's list was drawn for; a tap on an older list runs nothing (input.js)

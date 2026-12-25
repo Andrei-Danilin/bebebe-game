@@ -30,7 +30,7 @@ import { drawRainBanner } from "./rain.js";
 import { drawLevelCard, drawMap } from "./map.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawNewItemsCard } from "./new-items.js";
-import { drawScene, drawStory } from "./story.js";
+import { drawSceneScreen, drawStory } from "./story.js";
 import { fitText, label, pWrap } from "./text.js";
 import { btnGap, cpx } from "./layout.js";
 import { endPhone, loseDesktop, losePhone, pauseDesktop, pausePhone, winDesktop } from "./win.js";
@@ -46,7 +46,7 @@ function wardrobeCard() { if (ui.newItems.length) overCard(drawNewItemsCard); }
 const END_PHONE = { win: endPhone, lose: losePhone }, END_DESK = { win: winDesktop, lose: loseDesktop };
 function endScreen(draw) { draw(); if (ui.onlineNext) overCard(drawNextStarted); }
 const ONE_CALL = { home: () => { drawHome(); drawNewDot("home:shop", albumDot() || rewardDot()); },   // (SPEC-076: a new sticker's red dot on the Character button; SPEC-078: and a new accessory's)
-   lang: drawLangScreen, online: drawOnline, settings: drawSettings, grownups: drawGrownups, story: drawStory, scene: drawScene };
+   lang: drawLangScreen, online: drawOnline, settings: drawSettings, grownups: drawGrownups, story: drawStory, scene: drawSceneScreen };
 
 // the Progress page with its Album and Secrets buttons, and the Album view (the sticker shown big is a card over the page)
 const progressWithAlbum = () => { progressPage(); albumButtons(); };

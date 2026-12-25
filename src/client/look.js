@@ -322,6 +322,8 @@ export const LOOK = {
         winter: { kids: [0.127, 0.622, 0.267, 0.866], dad: [0.718, 0.023, 0.914, 0.375] } } },
     // SPEC-022: заставки истории — panels: клетки комикса 8_start (доли [x, y, w, h]), text — кегль подписи (desk / phone)
     // SPEC-026 / 032: bubbles — облачка слов папы: [x, y, w, h, кончик x, y] — доли картинки 8_start (1024×765); bubbleScale — буквы от подписи
+    // SPEC-128 (придумал Claude): the two questions of the first launch — title's size, the two buttons' height, least width and gap (UI px; phone: CSS px)
+    ask: { title: 40, phoneTitle: 26, h: 130, phoneH: 90, w: 420, phoneW: 300, gap: 28 },
     scene: { panels: [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]], text: 22, phoneText: 17, lines: 3,
       phonePic: 0.6, btnW: 220, thanks: 46, phoneThanks: 30, credits: 24, phoneCredits: 16, creditsGap: 0.5, thanksMin: 20, creditsMin: 14, cupcake: 0.34,
       bubbles: [[255 / 1024, 28 / 765, 177 / 1024, 87 / 765, 270 / 1024, 136 / 765], [785 / 1024, 43 / 765, 155 / 1024, 87 / 765, 867 / 1024, 150 / 765],

@@ -53,12 +53,13 @@ test.describe("phone 667×375, empty cache, 4× CPU, slow network", () => {
     await page.evaluate(() => window.__bb.recordFrames(true));
     await page.waitForFunction(() => window.__bb.mode === "scene", null, { timeout: 30000 });   // the intro comic opens by itself
     await settle(page);
-    for (let i = 0; i < 4; i++) await press(page, "Enter");             // How it began: four panels → the lesson
+    for (let i = 0; i < 4; i++) await press(page, "Enter");             // How it began: four panels → the choice
+    await press(page, "Enter");                                          // Play → the lesson
     await winPractice(page);                                             // → the last page
     await press(page, "Enter");                                          // → the map
     const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
     expect(missingFrames(log), "frames drawn without a listed picture while it could be had within the wait").toEqual([]);
-    const want = ["scene:intro:0", "scene:intro:1", "scene:intro:2", "scene:intro:3", "play", "scene:tutorial_ready:0", "map"];
+    const want = ["scene:intro:0", "scene:intro:1", "scene:intro:2", "scene:intro:3", "scene:tutorial_choose:0", "play", "scene:tutorial_ready:0", "map"];
     const got = changes(log), at = got.indexOf("scene:intro:0");
     expect(got.slice(at), "the screens, each shown once, in order — no third screen between two").toEqual(want);
     expect(errors).toEqual([]);

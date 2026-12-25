@@ -29,7 +29,7 @@ export function repaint(mesh, draw, tex = TEX) {
   mesh.material.map = map; mesh.material.needsUpdate = true; old.dispose();
 }
 function repaintWhenPictured() { if (!built.pic && (built.pic = !!art(stickerName(G.find.id)))) repaint(built.sticker, paintSticker); }   // (asking for the picture is what loads it)
-export function quad(draw, size, tex = TEX) {
+function quad(draw, size, tex = TEX) {
   const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw, tex), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh; one pass: one draw call
   return new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
 }
