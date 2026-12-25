@@ -1,17 +1,21 @@
 // SPEC-127 (the kids: less reading; numbers and words придуманы Claude): a short picture tip at the first meeting — the boots, the cloak, the shield, the mittens, the first sticker.
 // One plate in the place of "Dad heard you", once per device (seen.tip_*), for the device's own kids, never in the lesson.
 const { test, expect } = require("./pw");
-const { openGame, reloadGame, storedSave, frames, softly, step, LANGS } = require("./helpers");
+const { openGame, reloadGame, storedSave, softly, step, LANGS } = require("./helpers");
 const { MOCK, setUrl, mockServer, human, BOT, tap, snapLittle, snapshotOf } = require("./online-mock");
 
 const IDS = ["boots", "cloak", "shield", "mittens", "find"];
 // a level with a calm Dad at home, in play; the tip cards of the worlds are not in the way (startGame passes the level card by)
-const start = (page, opts = {}) => page.evaluate(({ players = 1, level = 1, mittens = null }) => {
+const startLevel = ({ players = 1, level = 1, mittens = null } = {}) => {
   const b = window.__bb;
   if (mittens) { b.progress.inv[mittens] = 3; b.progress.equip[0] = mittens; }
   b.world = "park"; b.level = level; b.startGame(players); b.mode = "play";
   Object.assign(b.game.big, { state: "look", timer: 1e9, x: 900, y: 600 });
-}, opts);
+};
+const start = (page, opts = {}) => page.evaluate(startLevel, opts);
+// a rendered page runs on in real time between two evaluates (a slow runner loses seconds there): a test of an exact time on such a page does its whole scenario in one
+// evaluate, with these in the page: __start (startLevel) and __step (game seconds, as helpers.js step)
+const inPage = page => page.evaluate(`window.__start = ${startLevel}; window.__step = sec => { const b = window.__bb; for (let i = 0; i < Math.round(sec / b.CFG.STEP); i++) b.update(b.CFG.STEP); };`);
 const tip = page => page.evaluate(() => window.__bb.meetTip);
 const tipId = async page => (await tip(page))?.id ?? null;
 const give = (page, kind, i = 0) => page.evaluate(([k, i]) => { window.__bb.littles[i].fx[k] = 8; }, [kind, i]);
@@ -80,40 +84,50 @@ test.describe("on the screen", () => {
   test("SPEC-127 AC 3, 4: the plate and the ring at the sticker while it is up", async ({ page }) => {
     const errors = await openGame(page, { tips: true });
     await start(page, { level: 3 });
-    await nearSticker(page, 3.5);
-    await page.evaluate(() => { window.__bb.CFG.TIP_LOOK.time = 60; window.__bb.update(1 / 60); });
-    await page.waitForFunction(() => window.__bb.meetTipDrawn?.mark);
-    const d = await page.evaluate(() => ({ ...window.__bb.meetTipDrawn, plates: window.__bb.hudRects.map(r => r.id), heard: window.__bb.heardHint }));
+    await page.waitForFunction(() => window.__bb.artInfo.pending === 0);   // (the sticker's picture, asked for by its 3D quad)
+    await inPage(page);
+    const d = await page.evaluate(() => {
+      const b = window.__bb, c = b.game.find.cell, x = (c.x + 0.5) * 32, n = "sticker_" + b.game.find.id.replace("-", "_");
+      Object.assign(b.game.littles[0], { x: x + (x < 480 ? 3.5 : -3.5) * 32, y: (c.y + 0.5) * 32, kx: 0, ky: 0 });
+      b.update(1 / 60); b.resetArtUse(); b.drawNow();
+      const up = { ...b.meetTipDrawn, drawn: b.artUse[n] || 0, plates: b.hudRects.map(r => r.id), heard: b.heardHint };
+      Object.assign(b.CFG.TIP_LOOK, { time: 0.01, read: 0 }); b.update(1 / 60); b.drawNow();
+      return { ...up, after: b.meetTipDrawn };
+    });
+    expect(!!d.mark, "the ring at the sticker").toBe(true);
     expect(d.plates.filter(id => id === "meetTip" || id === "heardHint")).toEqual(["meetTip"]);
     expect(d.heard).toBe(null);
-    // the sticker's picture is drawn twice: on the plate and over its ring (a bush or a roof may hide the 3D one)
-    await page.waitForFunction(() => window.__bb.artInfo.pending === 0);
-    const drawn = await page.evaluate(() => { const b = window.__bb, n = "sticker_" + b.game.find.id.replace("-", "_"); b.drawNow(); b.resetArtUse(); b.drawNow(); return b.artUse[n] || 0; });
-    expect(drawn).toBe(2);
-    await page.evaluate(() => { const b = window.__bb; Object.assign(b.CFG.TIP_LOOK, { time: 0.01, read: 0 }); b.update(1 / 60); });
-    await frames(page);
-    expect(await page.evaluate(() => window.__bb.meetTipDrawn), "plate and ring gone together").toEqual({ rect: null, mark: null });
+    expect(d.drawn, "the sticker's picture on the plate and over its ring (a bush or a roof may hide the 3D one)").toBe(2);
+    expect(d.after, "plate and ring gone together").toEqual({ rect: null, mark: null });
     expect(errors).toEqual([]);
   });
 });
 
 test("SPEC-127 AC 4: a running heard plate is let finish, a later one waits for the tip", async ({ page }) => {
   await openGame(page, { tips: true });
-  await start(page);
-  const hint = kind => page.evaluate(k => { window.__bb.game.fx.push({ type: "hint", kind: k, slot: "p1" }); window.__bb.update(1 / 60); }, kind);   // the core's own event
-  const heard = () => page.evaluate(() => !!window.__bb.heardHint);
+  await inPage(page);
+  const r = await page.evaluate(time => {
+    window.__start();
+    const b = window.__bb, step = window.__step, HEAR = b.CFG.HEAR_HINT_TIME, now = () => [!!b.heardHint, b.meetTip?.id ?? null];
+    const hint = () => { b.game.fx.push({ type: "hint", kind: "heard", slot: "p1" }); b.update(1 / 60); };   // the core's own event
+    hint(); b.littles[0].fx.boots = 8; step(0.5);
+    const waits = now();
+    step(HEAR);
+    const after = now();
+    hint(); step(1);
+    const held = now();
+    step(time - 1);
+    const then = [...now(), b.progress.seen.tip_boots];
+    step(HEAR - 1);
+    return { waits, after, held, then, last: !!b.heardHint };
+  }, TIME);
   // the heard plate first: the tip waits, and takes the place when it ends
-  await hint("heard"); await give(page, "boots"); await step(page, 0.5);
-  expect([await heard(), await tipId(page)], "waits for the heard plate").toEqual([true, null]);
-  await step(page, await page.evaluate(() => window.__bb.CFG.HEAR_HINT_TIME));
-  expect([await heard(), await tipId(page)]).toEqual([false, "boots"]);
+  expect(r.waits, "waits for the heard plate").toEqual([true, null]);
+  expect(r.after).toEqual([false, "boots"]);
   // the heard hint that comes while the tip is up waits its turn too, and loses no time
-  await hint("heard"); await step(page, 1);
-  expect([await heard(), await tipId(page)]).toEqual([false, "boots"]);
-  await step(page, TIME - 1);
-  expect([await heard(), await tipId(page), (await seen(page)).tip_boots]).toEqual([true, null, true]);
-  await step(page, await page.evaluate(() => window.__bb.CFG.HEAR_HINT_TIME) - 1);
-  expect(await heard(), "its whole time").toBe(true);
+  expect(r.held).toEqual([false, "boots"]);
+  expect(r.then).toEqual([true, null, true]);
+  expect(r.last, "its whole time").toBe(true);
 });
 
 test("SPEC-127 AC 4: Found it! and the kit hint win, a cut or late tip is not seen", async ({ page }) => {
@@ -187,12 +201,17 @@ test.describe("touch", () => {
   test.use({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
   test("SPEC-127 AC 8: while a tip is up the drag-your-finger line is not drawn", async ({ page }) => {
     const errors = await openGame(page, { tips: true, query: "?phone=1" });
-    await start(page, { mittens: "mittens" });
-    const plates = () => page.evaluate(() => { window.__bb.drawNow(); return window.__bb.hudRects.map(r => r.id).filter(id => id === "hint" || id === "meetTip"); });
-    await page.evaluate(() => { window.__bb.update(1 / 60); });
-    expect(await plates()).toEqual(["meetTip"]);
-    await step(page, TIME);
-    expect(await plates(), "the line comes back while its own time runs").toEqual(["hint"]);
+    await inPage(page);
+    const [up, after] = await page.evaluate(time => {
+      window.__start({ mittens: "mittens" });
+      const b = window.__bb, plates = () => { b.drawNow(); return b.hudRects.map(r => r.id).filter(id => id === "hint" || id === "meetTip"); };
+      b.update(1 / 60);
+      const first = plates();
+      window.__step(time + 0.1);   // (a tick more than its time: the plate ages from the tick after it comes)
+      return [first, plates()];
+    }, TIME);
+    expect(up).toEqual(["meetTip"]);
+    expect(after, "the line comes back while its own time runs").toEqual(["hint"]);
     expect(errors).toEqual([]);
   });
 });
