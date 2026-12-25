@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "f4f3bcecbd";
+const SRC_HASH = "e92d2d7637";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -72,7 +72,7 @@ const PRECACHE_SRC = [
   "./src/client/three/sync.js?v=17ad029bc7", "./src/client/three/themes.js?v=cb74dd66e0",
   "./src/client/three/tier.js?v=b91a1850db", "./src/client/three/tricks3d.js?v=925673a290",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tips.js?v=b40386802a",
-  "./src/client/tutorial-data.js?v=8d03605eba", "./src/client/tutorial.js?v=31417908aa",
+  "./src/client/tutorial-data.js?v=816d672f41", "./src/client/tutorial.js?v=be0e27ea42",
   "./src/client/ui/artdraw.js?v=dd720fc3e0", "./src/client/ui/btnlayout.js?v=6b53529402",
   "./src/client/ui/canvas.js?v=ce7f5ae07f", "./src/client/ui/card.js?v=83e942ee4e",
   "./src/client/ui/character/album.js?v=3ca5f158e7", "./src/client/ui/character/items.js?v=35155f1309",
@@ -93,7 +93,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/rain.js?v=f1cf823fdc", "./src/client/ui/ring.js?v=3cce2bdd16",
   "./src/client/ui/screens.js?v=1d8f4d1079", "./src/client/ui/secrets-draw.js?v=cefaf90bf8",
   "./src/client/ui/settings.js?v=32a3b1a82e", "./src/client/ui/sticker.js?v=c74e70a97b",
-  "./src/client/ui/stop.js?v=172924d623", "./src/client/ui/story.js?v=e3297fd939",
+  "./src/client/ui/stop.js?v=172924d623", "./src/client/ui/story.js?v=7668f743f8",
   "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=72624f0df4", "./src/client/ui/win.js?v=915dd1f311",
   "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49",
   "./src/core/active.js?v=32f9ef8fd6", "./src/core/autopilot.js?v=41906fb378", "./src/core/big.js?v=551302ce90",

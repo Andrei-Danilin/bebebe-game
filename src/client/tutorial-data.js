@@ -20,9 +20,8 @@ export let lessonDue = false;
 // Урок без награды: rewardDue = false (ни монеток, ни звёзд, ни уровней); победа — дальше по обучению, а не экран победы.
 // the lesson's step: the id a save keeps as the stop (seen.tutorialPending, TUTORIAL_STOPS of story.js)
 export const LESSON_STEP = "game1";
-export const TUTORIAL_STEPS = Object.freeze(["choose", LESSON_STEP, "ready"]);
-// SPEC-128: «Читать» — 16 картинок, потом предложение урока
-export const READ_STEPS = Object.freeze(["pics", "offer", "ready"]);
+// SPEC-128: one list for both ways — «Играя» goes from the choice to the lesson, «Читать» through the pictures and the offer to it, «Потом» from the offer to the last page
+export const TUTORIAL_STEPS = Object.freeze(["choose", "pics", "offer", LESSON_STEP, "ready"]);
 // the screen is a question: the choice or the offer (ui/story.js drawAsk)
 export const asking = () => mode === "scene" && !!ui.storyScene && ASK_SCENES.includes(ui.storyScene.id);
 // SPEC-032: «Тренировка» на «Как играть» — только урок
@@ -43,7 +42,7 @@ export const sheetAfter = name => (SHEET_ORDER.includes(name) ? SHEET_ORDER[SHEE
 // страницы листа sh («a»…«d»: четыре клетки картинки tutorial_<sh>, подпись под каждой) или «ready» (одна страница)
 export function tutorialPages(sh) {
   if (sh === "pics") return SHEETS.flatMap(tutorialPages);   // SPEC-032: «Картинки» — все страницы листов A1…D4 подряд
-  if (sh === "choose" || sh === "offer") return [{}];       // SPEC-128: a question, no picture of its own
+  if (ASK_SCENES.includes(sheetArt(sh))) return [{}];         // SPEC-128: a question, no picture of its own
   const T = L().tut, F = CFG.TUTORIAL_LOOK.pages;
   if (sh === "ready") return [{ art: READY_ART, crop: null, text: T.ready, fallback: F.ready }];   // дети и подобревший папа
   const texts = sh === "a" ? T.a(PHONE || isTouch ? T.tiptoeTouch : T.tiptoeKey) : T[sh];

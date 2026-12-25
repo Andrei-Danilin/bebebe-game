@@ -11,7 +11,7 @@ import { lockedText } from "../menus.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
-import { learnByPlaying, learnByReading, openPictures, openPractice, tutorialNext } from "../tutorial.js";
+import { learnByPlaying, openPictures, openPractice, skipLesson, tutorialNext } from "../tutorial.js";
 import { asking, sheetArt, tutorial } from "../tutorial-data.js";
 import { ringDraw, ringHides, ringKey, ringList, ringPad } from "./ring.js";
 import { btnWide, fitButton, homeButton, layoutRow } from "./btnlayout.js";
@@ -270,10 +270,10 @@ function drawThanks(area, g, n) {
 const ASK = Object.freeze({
   tutorial_choose: () => ({ title: L().learn.title, skip: true, buttons: [
     { id: "ask:play", icon: "menu_play", text: L().learn.play, color: "play", act: learnByPlaying },
-    { id: "ask:read", icon: "menu_story", text: L().learn.read, color: "storyBtn", act: learnByReading }] }),
+    { id: "ask:read", icon: "menu_story", text: L().learn.read, color: "storyBtn", act: tutorialNext }] }),
   tutorial_offer: () => ({ title: L().learn.offer, skip: false, buttons: [
     { id: "ask:yes", icon: "menu_play", text: L().tutorialResumeYes, color: "play", act: learnByPlaying },
-    { id: "ask:later", icon: "ui_skip", text: L().tutorialResumeLater, color: "back", act: tutorialNext }] }),
+    { id: "ask:later", icon: "ui_skip", text: L().tutorialResumeLater, color: "back", act: skipLesson }] }),
 });
 function drawAsk() {
   const M = LOOK.MENU_LOOK, S = M.ask, st = ui.ask, { X0, X1, Y0, Y1, g, B } = menuFrame();
@@ -288,7 +288,7 @@ function drawAsk() {
   ui.buttons.find(b => b.id === q.buttons[0].id).main = true;
   if (q.skip) fitButton(X0, Y1 - B, btnWide(B * 2, L().sceneSkip, "normal", B), B, L().sceneSkip, M.back, ringHides(st, sceneSkip), "normal").id = "ask:skip";
   ringDraw(st, ringList("ask:"));
-  ui.sceneInfo = { id: ui.storyScene.id, page: 0, pages: 1, title: q.title };
+  ui.sceneInfo = { id: ui.storyScene.id, page: 0, pages: 1, title: q.title, ring: st.ring ? st.focus : null };
 }
 export const askKey = code => ringKey(code, ui.ask, "ask:");
 export const askPad = b => ringPad(b, ui.ask, "ask:", goBack);

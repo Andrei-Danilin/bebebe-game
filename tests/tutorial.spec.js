@@ -176,7 +176,7 @@ test("seen.tutorialPending: every old stop and the new one are kept, anything el
   expect(r.none, "a save without it: absent, as for every old save").toBeUndefined();
   expect(r.kept, "each stop is kept").toEqual(OLD_STOPS);
   expect(r.junk, "not a stop (the last page included): nothing pending").toEqual(Array(6).fill(undefined));
-  expect(r.steps, "the choice, the lesson and the last page; the lesson's step id is one of the stops").toEqual(["choose", "game1", "ready"]);
+  expect(r.steps, "the choice, the lesson and the last page; the lesson's step id is one of the stops").toEqual(["choose", "pics", "offer", "game1", "ready"]);
   expect(r.texts[0]).toEqual(["Shall we finish learning how to play?", "Yes!", "Later"]);
   expect(r.texts[1]).toEqual(["¿Terminamos de aprender a jugar?", "¡Sí!", "Después"]);
   expect(r.texts[2]).toEqual(["Vamos terminar de aprender a jogar?", "Sim!", "Depois"]);
@@ -360,7 +360,7 @@ test("progress.seen.tutorial: old saves load without it, only true counts", { ta
   expect(r.old, "pre-SPEC-029 save: intro seen, tutorial not").toEqual([true, false]);
   expect([r.none, r.yes, ...r.junk]).toEqual([false, true, false, false]);
   expect(r.first, "fresh, seen intro, old save, old save without seen (plays already), tutorial seen").toEqual([true, false, false, false, false]);
-  expect(r.steps).toEqual(["choose", "game1", "ready"]);
+  expect(r.steps).toEqual(["choose", "pics", "offer", "game1", "ready"]);
   expect(r.cfg).toMatchObject({ hearts: 6, soloHearts: 3, hearMax: 3, stepMax: 45, speedMult: 0.6, pushCooldownMult: 2, itemEvery: 3, itemMax: 6, bananaShare: 0.4, kisses: 5, kits: 1, bothDownStand: 3 });
 });
 

@@ -11,7 +11,7 @@ import { playWorld, startGame } from "./level.js";
 import { setMode } from "./nav.js";
 import { saveProgress } from "./progress.js";
 import { ringReset, ui } from "./state.js";
-import { clearTutorial, PRACTICE_STEPS, setLessonDue, setTutorial, tutorial, TUTORIAL_STEPS, tutorialStep, LESSON_STEP, READ_STEPS } from "./tutorial-data.js";
+import { clearTutorial, PRACTICE_STEPS, setLessonDue, setTutorial, tutorial, TUTORIAL_STEPS, tutorialStep, LESSON_STEP } from "./tutorial-data.js";
 import { G } from "../core/active.js";
 
 // SPEC-126 / 128: первый запуск, после комикса: выбор, как учиться (из main.js)
@@ -20,8 +20,13 @@ export const openFirstTutorial = () => openTutorial("map", null, TUTORIAL_STEPS,
 // from — the step to start at (only tests and live-smoke pass one, through __bb); steps — шаги этого прохода (весь TUTORIAL_STEPS при первом запуске; PRACTICE_STEPS — «Тренировка» на «Как играть», SPEC-032); track — SPEC-049: только первый запуск
 export function openTutorial(back = "map", from = null, steps = TUTORIAL_STEPS, track = false) {
   if (!tutorial) setTutorial({ i: 0, back: back === "story" ? "story" : "map", keep: { world: G.world, level: G.level, players: G.players }, steps, track });
-  tutorial.i = Math.max(0, tutorial.steps.indexOf(from ?? tutorial.steps[0]));
-  tutorialShow();
+  goToStep(from ?? tutorial.steps[0]);
+}
+// the one way to a step of the pass (none such: its first); the question or the pages shown are left
+function goToStep(step) {
+  if (!tutorial) return;
+  ui.storyScene = null;
+  tutorial.i = Math.max(0, tutorial.steps.indexOf(step)); tutorialShow();
 }
 // SPEC-032: «Тренировка» — урок, потом снова «Как играть»; «Пропустить» — как раньше
 export const openPractice = () => openTutorial("story", null, PRACTICE_STEPS);
@@ -38,21 +43,20 @@ function tutorialShow() {
   const s = tutorialStep();
   if (tutorial && tutorial.track) notePending(s);
   if (s === LESSON_STEP) restartTutorialGame();
-  else { setLessonDue(false); ringReset(ui.ask); openScene("tutorial_" + s, tutorialNext, sceneOptions(s)); }
+  else { setLessonDue(false); resetAskRing(); openScene("tutorial_" + s, tutorialNext, sceneOptions(s)); }
+}
+// SPEC-128: a question opens with the ring on its first button for a player at the keys or a pad, with none for a finger
+function resetAskRing() {
+  ringReset(ui.ask);
+  if (ui.device === "keys" || ui.device === "pad") Object.assign(ui.ask, { focus: 0, ring: true });
 }
 // «Пропустить» / Escape / B of each page: of the pictures (a flip-book with «Назад») — the choice again; of the offer — «Потом»; else the end
 function sceneOptions(step) {
-  if (step === "pics") return { mark: false, back: true, skip: () => takeSteps(TUTORIAL_STEPS) };
-  return { mark: false, skip: step === "offer" ? tutorialNext : tutorialSkip };
+  if (step === "pics") return { mark: false, back: true, skip: () => goToStep("choose") };
+  return { mark: false, skip: step === "offer" ? skipLesson : tutorialSkip };
 }
-// SPEC-128: go on by these steps from their first
-function takeSteps(steps) {
-  if (!tutorial) return;
-  ui.storyScene = null;                                    // (the question or the pages are left)
-  tutorial.steps = steps; tutorial.i = 0; tutorialShow();
-}
-export const learnByPlaying = () => takeSteps(PRACTICE_STEPS.concat("ready"));   // «Играя», and «Да!» of the offer
-export const learnByReading = () => takeSteps(READ_STEPS);
+export const learnByPlaying = () => goToStep(LESSON_STEP);   // «Играя», and «Да!» of the offer
+export const skipLesson = () => goToStep("ready");           // «Потом»
 // следующий шаг (страницы досмотрены, урок выигран); после последнего — конец
 export function tutorialNext() {
   if (!tutorial) return;
