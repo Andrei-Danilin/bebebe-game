@@ -16,7 +16,7 @@ import { charGroup, deferRebuild, noteRebuilt, rebuild3D, rebuildChars3D, rebuil
 import { compileFadeVariants, setCompileLater } from "./three/map3d.js";
 import { mapGroup } from "./three/mapstate.js";
 import { camera, renderer, scene } from "./three/setup.js";
-import { render3D } from "./three/sync.js";
+import { render3D, warmBanana } from "./three/sync.js";
 import { applyPendingTier } from "./three/tier.js";
 import { within } from "./within.js";
 
@@ -100,7 +100,7 @@ export function warmUpload(worldFrame) {
 export async function warmStart(draw2D) {
   if (simMode || !renderer) return;
   try {
-    await within(renderer.compileAsync(scene, camera), LOOK.WARM_START_MS / 1000);
+    await within(Promise.all([renderer.compileAsync(scene, camera), warmBanana()]), LOOK.WARM_START_MS / 1000);
     noGameRng("render", () => { render3D(ui.T, false); draw2D(); });
   } catch (e) { /* the first frame does it */ }
 }

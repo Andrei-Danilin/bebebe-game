@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "5ff46b0980";
+const SRC_HASH = "5b4bf45717";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -62,14 +62,14 @@ const PRECACHE_SRC = [
   "./src/client/three/batch.js?v=1e86809e35", "./src/client/three/blobs.js?v=a6c94d474a",
   "./src/client/three/bosses.js?v=db81e7633e", "./src/client/three/camera.js?v=2c302934f8",
   "./src/client/three/characters.js?v=4911fd5b5b", "./src/client/three/extras.js?v=eecee236e7",
-  "./src/client/three/finds3d.js?v=c1a64e0984", "./src/client/three/housekit.js?v=b208e2023a",
+  "./src/client/three/finds3d.js?v=133836f07e", "./src/client/three/housekit.js?v=b208e2023a",
   "./src/client/three/houses-worlds.js?v=4ac07de396", "./src/client/three/houses.js?v=6200e772f0",
   "./src/client/three/look3d.js?v=0eb4b87c37", "./src/client/three/map3d.js?v=6c4eebff85",
   "./src/client/three/mapstate.js?v=9754564ef1", "./src/client/three/materials.js?v=b51d522f70",
   "./src/client/three/pools.js?v=9a2ddf4a4a", "./src/client/three/previews.js?v=e52916344c",
   "./src/client/three/rain3d.js?v=cf07bcddff", "./src/client/three/secrets3d.js?v=275719657b",
   "./src/client/three/setup.js?v=9130e550ee", "./src/client/three/snake3d.js?v=1e6e0f069a",
-  "./src/client/three/sync.js?v=17ad029bc7", "./src/client/three/themes.js?v=cb74dd66e0",
+  "./src/client/three/sync.js?v=9ea4d2e2e2", "./src/client/three/themes.js?v=cb74dd66e0",
   "./src/client/three/tier.js?v=b91a1850db", "./src/client/three/tricks3d.js?v=925673a290",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tips.js?v=b40386802a",
   "./src/client/tutorial-data.js?v=816d672f41", "./src/client/tutorial.js?v=be0e27ea42",
@@ -95,7 +95,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/settings.js?v=32a3b1a82e", "./src/client/ui/sticker.js?v=c74e70a97b",
   "./src/client/ui/stop.js?v=172924d623", "./src/client/ui/story.js?v=c98b8707e8",
   "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=72624f0df4", "./src/client/ui/win.js?v=915dd1f311",
-  "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49",
+  "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=48b2de96b3", "./src/client/within.js?v=7f845bbf49",
   "./src/core/active.js?v=32f9ef8fd6", "./src/core/autopilot.js?v=41906fb378", "./src/core/big.js?v=551302ce90",
   "./src/core/bots.js?v=a6df847d49", "./src/core/build.js?v=76761337bb", "./src/core/compat.js?v=1777cff741",
   "./src/core/config.js?v=1e5ea1ab7b", "./src/core/contest.js?v=553c613570", "./src/core/deploy.js?v=e5c216a986",

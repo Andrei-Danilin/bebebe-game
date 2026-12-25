@@ -21,7 +21,7 @@ import { syncTrick3D } from "./tricks3d.js";
 import { disposeTree, ownMat, part, sphere, syncPaper, toon } from "./materials.js";
 import { coinGroup, copyOf, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
 import { jokeOn } from "../secrets.js";
-import { drawPicture, repaint, standing, syncFind } from "./finds3d.js";
+import { drawPicture, repaintOnce, standing, syncFind } from "./finds3d.js";
 import { art } from "../art.js";
 import { syncSnake } from "./snake3d.js";
 import { syncSecrets3D } from "./secrets3d.js";
@@ -115,13 +115,10 @@ function buildBanana() {
   g.add(body);
   return g;
 }
-// the picture came after the prototype was painted: the one texture is painted again
-function repaintBanana(body) {
-  if (body.material.userData.pic || !art(BANANA_ART)) return;
-  repaint(body, paintBanana, LOOK.BANANA_LOOK.tex);
-  body.material.userData.pic = true;
-}
-const makeItemMesh = kind => copyOf(`item|${kind}|${shadowsOn()}`, () => (kind === "banana" ? buildBanana() : buildItem(kind)), linkItem);
+const makeBanana = () => copyOf("item|banana", buildBanana, linkItem);   // (one for every tier: it casts no shadow)
+const makeItemMesh = kind => (kind === "banana" ? makeBanana() : copyOf(`item|${kind}|${shadowsOn()}`, () => buildItem(kind), linkItem));
+/** warm.js, at the start: the banana's prototype is built and its shader compiled, so the first peel in play is no hitch */
+export const warmBanana = () => renderer.compileAsync(makeBanana(), camera, scene);
 function syncItems(t) {
   const alive = new Set(G.items.map(it => it.id));
   for (const [id, g] of itemMeshes) if (!alive.has(id)) { itemGroup.remove(g); disposeTree(g); itemMeshes.delete(id); }
@@ -130,7 +127,7 @@ function syncItems(t) {
     if (!g) { g = makeItemMesh(it.kind); itemGroup.add(g); itemMeshes.set(it.id, g); }
     g.position.set(P(it.x), 0, P(it.y));
     const body = g.userData.body;
-    if (it.kind === "banana") repaintBanana(body);       // (it stands as built: no turning)
+    if (it.kind === "banana") repaintOnce(body, BANANA_ART, paintBanana, LOOK.BANANA_LOOK.tex);   // (it stands as built: no turning)
     else if (LYING_KINDS.includes(it.kind)) { body.position.y = 0; body.rotation.y = it.id; }
     else { body.position.y = 0.5 + Math.sin(t * 3 + it.id) * 0.08; body.rotation.y = t * 2; }
     if (g.userData.ring) g.userData.ring.material.opacity = 0.35 + Math.sin(t * 4) * 0.2;
