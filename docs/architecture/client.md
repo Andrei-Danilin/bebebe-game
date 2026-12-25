@@ -493,16 +493,16 @@ In four languages and five sizes (640×360, 667×375 also at pixel ratio 2, 844�
 
 State, steps and pages are in `tutorial-data.js`, the flow in `tutorial.js`.
 
-- `TUTORIAL_STEPS = ["choose", LESSON_STEP, "ready"]` (`LESSON_STEP = "game1"`) is the first launch and `openFirstTutorial()`: the choice of how to learn comes first.
-- The choice sets the pass's steps (`takeSteps`): `learnByPlaying()` = the lesson, then "You're ready!" (also the offer's Yes); `learnByReading()` = `READ_STEPS = ["pics", "offer", "ready"]`.
+- `TUTORIAL_STEPS = ["choose", "pics", "offer", LESSON_STEP, "ready"]` (`LESSON_STEP = "game1"`) is the first launch and `openFirstTutorial()`: the choice of how to learn comes first. `goToStep(step)` is the one way to a step of the pass (also `openTutorial`).
+- Play (and the offer's Yes) is `learnByPlaying()` → the lesson; Read is `tutorialNext()` → the pictures; Later is `skipLesson()` → "You're ready!".
 - `PRACTICE_STEPS = [LESSON_STEP]` is How to play's Practice.
 - State **`tutorial`** = `{ i, back: "map" | "story", keep: { world, level, players }, steps, track }` or null. `lessonDue` says the next local game is built as the lesson (`createGame({ practice })`); **`G.tutorialGame`** = 0 | 1.
 
 `openTutorial(back, from?, steps = TUTORIAL_STEPS, track)` → `tutorialShow()`:
 
 - The lesson step is `restartTutorialGame()` (Park 1 keys, `startGame(1)`, then `rewardDue = false` and no banner).
-- Every other step opens the scene `tutorial_<step>` (`TUTORIAL_SCENES`; `openScene(id, then, { mark: false, skip, back })`: `skip` makes Skip run its own function). `sceneOptions(step)`: the pictures have Back, and leaving them (Back on the first page, Escape, pad B) returns to the choice; leaving the offer is Later (`tutorialNext`); Skip on the choice and the ready page ends the learning.
-- The choice and the offer are questions (`ASK_SCENES` of `story.js`, `asking()`): `drawSceneScreen` → `drawAsk` (`ui/story.js`) draws a title over two `homeButton`s of one size (`ask:play` / `ask:read`, `ask:yes` / `ask:later`, `ask:skip` on the choice; `LOOK.MENU_LOOK.ask`), with a ring (`askKey`, `askPad`). A tap beside the buttons does nothing (`sceneTap`).
+- Every other step opens the scene `tutorial_<step>` (`TUTORIAL_SCENES`; `openScene(id, then, { mark: false, skip, back })`: `skip` makes Skip run its own function). `sceneOptions(step)`: the pictures have Back, and leaving them (Back on the first page, Escape, pad B) returns to the choice; leaving the offer is Later (`skipLesson`); Skip on the choice and the ready page ends the learning.
+- The choice and the offer are questions (`ASK_SCENES` of `story.js`, `asking()`): `drawScene` → `drawAsk` (`ui/story.js`) draws a title over two `homeButton`s of one size (`ask:play` / `ask:read`, `ask:yes` / `ask:later`, `ask:skip` on the choice; `LOOK.MENU_LOOK.ask`), with a ring (`askKey`, `askPad`) that is shown from the start when the last input was keys or a pad (`resetAskRing`), and the pictures that may follow asked ahead (`ASK_NEXT` of `screen-art.js`). A tap beside the buttons does nothing (`sceneTap`).
 
 Moving on:
 

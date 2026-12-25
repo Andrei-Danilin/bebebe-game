@@ -11,9 +11,9 @@
   ],
   [
    ["arrows.spec.js"],
-   ["assets.spec.js"],
-   ["bosses.spec.js"],
+   ["csp.spec.js"],
    ["economy.spec.js"],
+   ["invariants.spec.js"],
    ["lose.spec.js"],
    ["online-feel.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
@@ -111,9 +111,11 @@
    ["snake.spec.js"]
   ],
   [
+   ["app-bundle-boot.spec.js"],
    ["art.spec.js"],
+   ["bosses.spec.js"],
    ["btnlayout.spec.js"],
-   ["finds.spec.js"],
+   ["lifecycle.spec.js"],
    ["offline.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
@@ -173,14 +175,12 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","winter's footprints: snapshots that arrive between two frames each add their prints once"],
-   ["rain.spec.js"],
-   ["sw-hardening.spec.js"]
+   ["rain.spec.js"]
   ],
   [
-   ["csp.spec.js"],
    ["finds-slots.spec.js"],
+   ["finds.spec.js"],
    ["input-surfaces.spec.js"],
-   ["lifecycle.spec.js"],
    ["music.spec.js"],
    ["noflash.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -220,13 +220,12 @@
    ["online.spec.js","SPEC-072: online is resting, 667×375","any other failure of POST /rooms that is not 403 / 409 / 426 / 429 is resting too (500, a proxy's page); 429 still says too many tries"],
    ["online.spec.js","the online coin rain on a phone, 667×375","the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside"],
    ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
-   ["wardrobe.spec.js"]
+   ["sw-hardening.spec.js"]
   ],
   [
-   ["app-bundle-boot.spec.js"],
+   ["assets.spec.js"],
    ["audio-offline.spec.js"],
    ["banana.spec.js"],
-   ["invariants.spec.js"],
    ["layout-audit.spec.js"],
    ["pwa.spec.js"],
    ["tip.spec.js"],
@@ -238,6 +237,7 @@
    ["saves.spec.js"],
    ["settings.spec.js"],
    ["smoke.spec.js"],
+   ["wardrobe.spec.js"],
    ["worlds.spec.js"]
   ],
   [

@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 19;
 const SW_STRATEGY = "8dda4f7335";
 const SW_VERSION = "bebebe-1.1.1-dev-b19";
-const SRC_HASH = "5b4bf45717";
+const SRC_HASH = "5656a5b38e";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,7 +44,7 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=a583b2319f", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=3a869409cf", "./src/client/finds.js?v=baeac0ef13", "./src/client/flow.js?v=6cf97d7f1b",
   "./src/client/fx.js?v=1847742e56", "./src/client/input.js?v=42df631dc7", "./src/client/inset.js?v=601de0a18f",
-  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=2e607420c1",
+  "./src/client/level.js?v=a3f001cbf0", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=cc1713e9dc",
   "./src/client/main.js?v=d8b75fb4a6", "./src/client/menus.js?v=5fd220633e", "./src/client/move.js?v=a33d4ebbdb",
   "./src/client/names.js?v=a5cbbe05a8", "./src/client/native.js?v=5091e9d31f", "./src/client/nav.js?v=08a90c5aca",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=2bcc3b9050",
@@ -93,7 +93,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/rain.js?v=f1cf823fdc", "./src/client/ui/ring.js?v=3cce2bdd16",
   "./src/client/ui/screens.js?v=012ce44575", "./src/client/ui/secrets-draw.js?v=cefaf90bf8",
   "./src/client/ui/settings.js?v=32a3b1a82e", "./src/client/ui/sticker.js?v=c74e70a97b",
-  "./src/client/ui/stop.js?v=172924d623", "./src/client/ui/story.js?v=c98b8707e8",
+  "./src/client/ui/stop.js?v=172924d623", "./src/client/ui/story.js?v=538da5854a",
   "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=72624f0df4", "./src/client/ui/win.js?v=915dd1f311",
   "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=48b2de96b3", "./src/client/within.js?v=7f845bbf49",
   "./src/core/active.js?v=32f9ef8fd6", "./src/core/autopilot.js?v=41906fb378", "./src/core/big.js?v=551302ce90",

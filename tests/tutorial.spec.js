@@ -283,8 +283,13 @@ test("Read: the sixteen pages, Back to the choice, then the offer: Yes is the le
 });
 
 test("the choice and the offer by keys and pad; Skip and Escape end or go on as they should", async ({ desk: page }) => {
+  const ring = () => page.evaluate(() => window.__bb.sceneInfo.ring);
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch" })));
   await firstChoice(page);
-  await page.keyboard.press("ArrowDown");                // the ring: Play first
+  expect(await ring(), "a finger: no ring").toBe(null);
+  await page.keyboard.press("Shift");
+  await firstChoice(page);
+  expect(await ring(), "the keys: the ring is on Play from the start").toBe(0);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await frames(page);
@@ -294,7 +299,6 @@ test("the choice and the offer by keys and pad; Skip and Escape end or go on as 
   expect((await shownNow(page)).scene, "Escape on a page: the choice").toBe("tutorial_choose");
   await stubPads(page);
   await padPress(page, 13);
-  await padPress(page, 13);
   await padPress(page, 0);
   await frames(page);
   expect((await shownNow(page)).scene, "Read by the pad").toBe("tutorial_pics");
@@ -303,7 +307,8 @@ test("the choice and the offer by keys and pad; Skip and Escape end or go on as 
   await frames(page);
   expect((await shownNow(page)).scene).toBe("tutorial_ready");
   await firstChoice(page);
-  await padPress(page, 0);                               // A with no ring: the first button
+  expect(await ring(), "the pad: ringed from the start").toBe(0);
+  await padPress(page, 0);                               // A: the first button
   await frames(page);
   expect((await state(page)).tutorial.step).toBe("game1");
   await page.evaluate(() => { delete navigator.getGamepads; window.__pads = []; window.__bb.tutorialSkip(); });

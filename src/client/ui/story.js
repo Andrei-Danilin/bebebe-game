@@ -296,6 +296,8 @@ function nextLabel(last, before, viewer) {
   if (!last || (viewer && tutorial)) return L().sceneNext + " ▶";
   return before ? "▶ " + L().play : L().ok;
 }
+// the shape of the shown part of a page's picture (none: the screen's)
+const aspectOf = (img, cr) => (img ? (img.width * cr[2]) / (img.height * cr[3]) : 16 / 9);
 export function drawScene() {
   if (asking()) { drawAsk(); return; }                       // SPEC-128
   if (!ui.storyScene) return;
@@ -312,7 +314,7 @@ export function drawScene() {
   const area = { x: X0, y: Y0, w: X1 - X0, h: by - g - Y0 };
   if (pg.thanks) { drawThanks(area, g, n); return; }          // «Спасибо, что играли!», кто сделал, пирожное (как в конце истории)
   const img = art(pg.art), cr = pg.crop || [0, 0, 1, 1];
-  const aspect = img ? (img.width * cr[2]) / (img.height * cr[3]) : 16 / 9;
+  const aspect = aspectOf(img, cr);
   // SPEC-031: подпись меряется первой (кегль × масштаб экрана, мельче до самого мелкого), картинка — на остальном месте
   const size = PHONE ? storyPx(S.phoneText) : S.text, min = storyMin(14);
   let pic, tx, tW, ty, b, bubbles = [], panel = null, pieces = null, fit, picShare;

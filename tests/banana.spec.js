@@ -71,6 +71,13 @@ test("without the picture the code paints a yellow peel; when it comes the quad 
   const code = await bananas(page);
   expect(code.map(m => m.picture)).toEqual([false, false]);
   expect(code[0].painted.w, "something is painted").toBeGreaterThan(0.6);
+  const peel = await page.evaluate(async () => {
+    const { itemMeshes } = await import("./src/client/three/pools.js"), B = window.__bb.CFG.BANANA_LOOK;
+    let quad; [...itemMeshes.values()][0].traverse(o => { if (o.isMesh) quad = o; });
+    const cv = quad.material.map.image, rgb = cv.getContext("2d").getImageData(cv.width * 0.5, cv.height * 0.65, 1, 1).data;
+    return { got: "#" + [...rgb.slice(0, 3)].map(v => v.toString(16).padStart(2, "0")).join(""), want: B.peel };
+  });
+  expect(peel.got, "the code's peel is yellow").toBe(peel.want);
   await page.evaluate(() => window.__releaseBanana());
   await expect.poll(async () => { await frames(page); return (await bananas(page)).map(m => m.picture); }).toEqual([true, true]);
   expect((await bananas(page))[0].texture).not.toBe(code[0].texture);
@@ -88,7 +95,9 @@ test("bananas share one texture and one geometry, each is one draw call, and fif
     return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs.length };
   });
   const calls = async n => { await drop(page, n); await frames(page); await frames(page); return page.evaluate(() => window.__bb.perf().draw.calls); };
+  const cold = (await info()).programs;                    // no banana has been drawn yet
   await calls(1);
+  expect((await info()).programs, "the first banana compiles nothing: the warm start did").toBe(cold);
   await calls(0);
   const base = await info(), none = await calls(0);
   expect(await calls(10) - none, "one draw call each").toBe(10);

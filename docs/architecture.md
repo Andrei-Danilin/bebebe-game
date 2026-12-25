@@ -159,9 +159,9 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/three/tricks3d.js` | the 3D pieces of the world tricks from `G.trick`: `buildTrick3D`, `syncTrick3D` (sprays, truck, waves, footprints) | — |
 | `src/client/three/worlditems3d.js` | the meshes of the world items: `syncShots`, `bigWorldPose`, `worldItemMeshes` | `held` |
 | `src/client/three/themes.js` | `THEMES` (colours of the six places) and the place objects: trees, palms, rocks, bushes, ponds, goals, street things, cottages, water, fountains, maze decor | — |
-| `src/client/tutorial.js` | the tutorial step machine: `openFirstTutorial`, `openTutorial`, `openPractice`, `openPictures`, `tutorialNext`, `learnByPlaying`, `learnByReading`, `pendingStop`, `resumeTutorial` | — |
+| `src/client/tutorial.js` | the tutorial step machine: `openFirstTutorial`, `openTutorial`, `openPractice`, `openPictures`, `tutorialNext`, `learnByPlaying`, `skipLesson`, `pendingStop`, `resumeTutorial` | — |
 | `src/client/tips.js` | the picture tip at a first meeting (boots, cloak, shield, mittens, sticker): which is up, its time, words and picture; `seen.tip_*` | `tipsTick`, `meetTipOn`, `meetTipText` |
-| `src/client/tutorial-data.js` | the tutorial's state (`tutorial`, `lessonDue`), steps (`TUTORIAL_STEPS`, `READ_STEPS`, `PRACTICE_STEPS`), `asking`, `tutorialPages`, the lesson's hint text | `tutorial`, `lessonDue` |
+| `src/client/tutorial-data.js` | the tutorial's state (`tutorial`, `lessonDue`), steps (`TUTORIAL_STEPS`, `PRACTICE_STEPS`), `asking`, `tutorialPages`, the lesson's hint text | `tutorial`, `lessonDue` |
 | `src/client/update.js` | the "new version is ready" hint for the web: `initUpdates` (worker states, `SRC_HASH` check), `applyUpdate` | — |
 | `src/client/ui/character/album.js` | Character → Album page (a view of Progress): `albumPage`, the notebook page with six sticker slots, the Book of secrets | — |
 | `src/client/ui/character/items.js` | Character → Items: the four cards (`shopCards`) and who wears what | — |

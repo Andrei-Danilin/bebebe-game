@@ -180,7 +180,7 @@ A big picture (the comics, the tutorial sheets, the map pages, the houses of the
 ### Standing pictures and the banana
 
 - A standing picture is a flat quad whose origin is its bottom edge (`standing(draw, size, tex)` of `three/finds3d.js`; `drawPicture` fits a whole picture into the square texture; `repaint` replaces the texture). The snake and the banana are built so.
-- **Banana** (`three/sync.js`, `LOOK.BANANA_LOOK`): the picture `item_banana` tilted to the camera, its lower edge `fore` cells nearer the viewer than the peel's spot; no ring, no turning, no blob shadow (`userData.noBlob`). Without the picture the code paints a peel (`shape`), and the texture is painted again when the picture comes (`repaintBanana`).
+- **Banana** (`three/sync.js`, `LOOK.BANANA_LOOK`): the picture `item_banana` tilted to the camera, its lower edge `fore` cells nearer the viewer than the peel's spot; no ring, no turning, no blob shadow (`userData.noBlob`). Without the picture the code paints a peel (`shape`), and the texture is painted again when the picture comes (`repaintOnce` of `finds3d.js`, as the sticker's). All peels copy one prototype, built and its shader compiled at the warm start (`warmBanana`).
   Premultiplied alpha blending, so the see-through pixels do not darken the white outline; it writes depth and takes no fog. All bananas share the prototype's quad and texture: one draw call each.
 
 ### Houses
