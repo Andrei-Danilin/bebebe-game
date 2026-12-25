@@ -56,7 +56,7 @@ export const LOOK = {
     snakeFill: "#fde047", snakeRing: "#15803d", ringW: 1.5, frame: 0.6, frameW: 1, frameShade: 0.25, frameShadeW: 3, border: 0.35, borderW: 1, radius: 8 },
   ARROW_D: 30,               // CSS px — кружок стрелки у края экрана (диаметр)
   // SPEC-126: the lesson's target and control cue. steps — a row for each step of the lesson: cue (what it asks to do), ring (the pulsing ring's
-  // radius, cells), arrowH (the arrow's height over the target, cells), item (the target's picture over its ring), under (the arrow is always under
+  // radius, cells), arrowH (the arrow's height over the target, cells), under (the arrow is always under
   // the ring, pointing up; else only when it would lie under the top bar: topBar, desktop px). pulse, period (s) — the ring's beat; outline — the
   // dark edge round the ring; shape — the arrow in units of its size (the tip at 0, 0), tall — its height; cap, pad — a key cap and the pad's stick
   // (bigger on a desktop: it is far from the eyes); capGap, capRound, capText(Long), cluster, shiftGap, shiftW, feetGap, feet, kissAt, padSide,
@@ -65,12 +65,12 @@ export const LOOK = {
   // how far the pad's knob goes
   LESSON_LOOK: {
     steps: [{ cue: "move", ring: 0.8, arrowH: 1 }, { cue: "tiptoe", ring: 0.8, arrowH: 1 }, { cue: "move", ring: 0.8, arrowH: 1 }, { ring: 0.8, arrowH: 3.4 },
-      { ring: 0.8, arrowH: 1, item: "item_banana" }, { cue: "kiss", ring: 1.5, arrowH: 5.5, under: true }, {}],
+      { ring: 0.8, arrowH: 1.5 }, { cue: "kiss", ring: 1.5, arrowH: 5.5, under: true }, {}],
     color: "#facc15", edge: "#1f2937", pulse: 0.1, period: 1.4, points: 40, ringW: 5, outline: 4, line: 3,
     arrow: 26, phoneArrow: 22, shape: [[0, 0], [-0.6, -0.7], [-0.25, -0.7], [-0.25, -1.3], [0.25, -1.3], [0.25, -0.7], [0.6, -0.7]], tall: 1.3, topBar: 48,
     cap: 52, phoneCap: 30, capGap: 0.12, capRound: 0.2, capText: 0.5, capTextLong: 0.34, cluster: 3.5, shiftGap: 0.3, shiftW: 2, feetGap: 0.7, feet: 1.2, kissAt: 1.9,
     pad: 96, phonePad: 52, padSide: 1.1, padKiss: 0.8, padFeet: 0.9, knob: 0.42, buttonR: 0.8,
-    finger: 44, hand: [[-0.13, 0, 0.26, 0.75], [0.07, 0.36, 0.22, 0.4], [0.26, 0.42, 0.2, 0.4], [-0.13, 0.52, 0.59, 0.48], [-0.36, 0.56, 0.36, 0.24]], item: 34, margin: 16, ghost: 0.6, stickAt: 0.35, orbit: 0.5, bounce: 0.25, tip: 0.15, slide: 1.8, full: 0.55, gentle: 0.22 },
+    finger: 44, hand: [[-0.13, 0, 0.26, 0.75], [0.07, 0.36, 0.22, 0.4], [0.26, 0.42, 0.2, 0.4], [-0.13, 0.52, 0.59, 0.48], [-0.36, 0.56, 0.36, 0.24]], margin: 16, ghost: 0.6, stickAt: 0.35, orbit: 0.5, bounce: 0.25, tip: 0.15, slide: 1.8, full: 0.55, gentle: 0.22 },
   PHONE_KISS_BTN: 80,        // CSS px — кнопка 💋 на телефоне
   // SPEC-032 (придумал Claude): кнопка 👣 — диаметр phone (CSS px) / desk (px), gap — от 💋, glow* и pulse* — свечение
   TIPTOE_BTN: { phone: 64, desk: 56, gap: 0.1, icon: 0.62, glow: "#facc15", glowW: 0.09, pulseMin: 0.55, pulseAmp: 0.35, pulseSpeed: 4, glowOut: 0.6, emoji: 0.8 },
@@ -345,6 +345,10 @@ export const LOOK = {
   FINDS_LOOK: { showR: 3, glintR: 6, glintEvery: 2.5, glintOn: 0.7, size: 1.3, y: 0.85, bob: 0.06, spin: 1.1, tilt: -0.6, edge: 0.07, sparkle: 0.8, bannerTime: 2, flyTime: 1, flySize: [64, 36], flyHeight: 20, flyEdge: 12, flyFade: 0.3, cardSlot: 4.2, cardGap: 1.6, corner: 0.72, cornerSize: 0.35,
     colors: { park: "#86efac", field: "#fcd34d", city: "#93c5fd", school: "#fda4af", beach: "#fdba74", winter: "#bae6fd" }, ink: "#7c2d12", paper: "#fff", outline: "#1f2937", outlineW: 0.04, letter: 0.55, letterDrop: 0.04,
     glow: "#fff7c2", glowLine: "#f59e0b", sparkleTilt: -0.95, sparklePulse: [0.8, 0.2, 9], bobSpeed: 3, tapeFit: 1.4, tapeThick: 0.2, tapeStrip: 0.24, tapeColor: "rgba(226,205,150,.85)" },
+  // SPEC-128 (Андрей: всегда картинка; размеры — придумал Claude): банановая кожура на траве — размер стороны квадрата (клеток), наклон к камере (рад), подъём над землёй, fore — на сколько клеток нижний край ближе к камере (середина картинки над местом кожуры), сторона текстуры (px);
+  // без картинки код рисует кожуру: shape — её контур (доли текстуры), peel / ink / inkW — цвет, обводка, её толщина (доля)
+  BANANA_LOOK: { size: 1.2, tilt: -0.95, lift: 0.02, fore: 0.3, tex: 256, peel: "#facc15", ink: "#1f2937", inkW: 0.03,
+    shape: [[0.46, 0.3], [0.58, 0.3], [0.62, 0.62], [0.96, 0.84], [0.7, 0.86], [0.58, 0.76], [0.54, 0.97], [0.44, 0.76], [0.3, 0.88], [0.04, 0.86], [0.4, 0.62]] },
   // SPEC-111 (придумал Claude): банановая змейка в 3D — две картинки мира стоят на земле, наклонены к камере: укрытие (snake_cover_<мир>, пока она спрятана) и она сама (snake_<мир>, когда выскочила);
   // size — сторона квадрата (клеток; SPEC-118, Андрей: крупно, чтобы дети водили папу к ней; на глаз на 1280×720 и 667×375: читается и не закрывает малыша рядом), tex — сторона текстуры (px), grid — клетка, в которой нарисован запасной рисунок кодом,
   // tilt — наклон, pop / hide — сек, за которые она выскакивает с «пружинкой» и прячется; jump — высота прыжка папы (единицы модели); mound — запасной рисунок кодом: цвет укрытия мира, ink — контур, body / belly — змейка

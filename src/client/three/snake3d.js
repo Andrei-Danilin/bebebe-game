@@ -7,17 +7,12 @@ import { G } from "../../core/active.js";
 import { art, snakeCoverName, snakeName } from "../art.js";
 import { LOOK } from "../look.js";
 import { inMenus } from "../state.js";
-import { quad, repaint } from "./finds3d.js";
+import { drawPicture, repaint, standing } from "./finds3d.js";
 import { disposeTree } from "./materials.js";
 import { P, scene } from "./setup.js";
 
 /** @type {null | { world: string, cell: { x: number, y: number }, group: any, cover: any, snake: any, paints: { cover: string | null, snake: string | null } }} */
 let built = null;
-// the picture, whole, fitted into the square texture and standing on its bottom edge
-function drawPicture(c, img) {
-  const T = LOOK.SNAKE_LOOK.tex, sc = T / Math.max(img.width, img.height), w = img.width * sc, h = img.height * sc;
-  c.drawImage(img, (T - w) / 2, T - h, w, h);
-}
 // no picture: a mound of the world's colour; with the snake: a yellow body, a round head, eyes and a tongue
 function drawCode(c, world, full) {
   const L = LOOK.SNAKE_LOOK, m = L.grid / 2, k = L.tex / L.grid;
@@ -37,18 +32,12 @@ function drawCode(c, world, full) {
   c.beginPath(); c.ellipse(m, 100, 52, 26, 0, Math.PI, 0); c.lineTo(m + 52, 112); c.lineTo(m - 52, 112); c.closePath(); c.fill(); c.stroke();
 }
 const PIC = { cover: snakeCoverName, snake: snakeName };   // the picture of each quad
-const painter = (world, key) => c => { const img = art(PIC[key](world)); if (img) drawPicture(c, img); else drawCode(c, world, key === "snake"); };
+const painter = (world, key) => c => { const img = art(PIC[key](world)); if (img) drawPicture(c, img, LOOK.SNAKE_LOOK.tex); else drawCode(c, world, key === "snake"); };
 // the name of the picture a quad is painted from now (null: by code) — asking for it is what loads it
 const paintedFrom = (world, key) => { const n = PIC[key](world); return art(n) ? n : null; };
-// a standing quad: its origin is its bottom edge (it turns and squashes from the ground)
-function standing(draw) {
-  const L = LOOK.SNAKE_LOOK, q = quad(draw, L.size, L.tex);
-  q.geometry.translate(0, L.size / 2, 0);
-  return q;
-}
 function build() {
   const L = LOOK.SNAKE_LOOK, c = G.snake.cell, group = new THREE.Group(), world = G.world;
-  const cover = standing(painter(world, "cover")), snake = standing(painter(world, "snake"));
+  const cover = standing(painter(world, "cover"), L.size, L.tex), snake = standing(painter(world, "snake"), L.size, L.tex);
   cover.rotation.x = snake.rotation.x = L.tilt;
   group.add(cover, snake);
   group.position.set(P(G.snake.x), L.lift, P(G.snake.y));

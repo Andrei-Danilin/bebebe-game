@@ -39,9 +39,9 @@ export function drawTipTarget(t) {
   drawTarget(mark.o, mark.row, t);
   ui.meetTipDrawn.mark = toScreen(mark.o.x, mark.o.y);
 }
-// a pulsing ring at o with a bouncing arrow; look: { ring, arrowH, item?, under? } (LOOK.LESSON_LOOK.steps)
+// a pulsing ring at o with a bouncing arrow; look: { ring, arrowH, under? } (LOOK.LESSON_LOOK.steps)
 function drawTarget(o, look, t) {
-  const L = LOOK.LESSON_LOOK, { ring, item } = look, r = ring * CELL * (1 + L.pulse * wave(t, L.period));
+  const L = LOOK.LESSON_LOOK, { ring } = look, r = ring * CELL * (1 + L.pulse * wave(t, L.period));
   ctx.beginPath();
   for (let i = 0; i <= L.points; i++) {
     const a = i / L.points * Math.PI * 2, p = toScreen(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r);
@@ -50,10 +50,6 @@ function drawTarget(o, look, t) {
   ctx.lineJoin = "round";
   ctx.strokeStyle = L.edge; ctx.lineWidth = L.ringW + L.outline; ctx.stroke();
   ctx.strokeStyle = L.color; ctx.lineWidth = L.ringW; ctx.stroke();
-  if (item) {   // the thing itself over its ring: a bush or a roof may hide the 3D one
-    const c = toScreen(o.x, o.y);
-    drawArtFit(item, c.x, c.y, px(L.item));
-  }
   const at = arrowAt(o, look), away = at.s * L.bounce * (1 + wave(t, L.period / 2)) / 2, up = at.under ? -1 : 1;
   ctx.beginPath();
   for (const [dx, dy] of L.shape) ctx.lineTo(at.x + dx * at.s, at.y + up * (dy * at.s - away));

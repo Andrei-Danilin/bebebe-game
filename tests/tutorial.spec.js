@@ -684,6 +684,20 @@ test("the target: a ring and an arrow over it on the screen, an edge arrow off i
   expect([last.target, last.cue]).toEqual([null, null]);
   soft.done();
 });
+// SPEC-128 AC 4: the banana of step 5 is the one on the ground (tests/banana.spec.js): no second picture over the ring
+test("lesson step 5: the ring and the arrow round the banana, no picture of it on the 2D layer", async ({ desk: page }) => {
+  await lessonAt(page, 5);
+  expect((await marks(page)).target, "the target").toBeTruthy();
+  const drawn = await page.evaluate(async () => {
+    const { art } = await import("./src/client/art.js"), img = art("item_banana"), P = CanvasRenderingContext2D.prototype, real = P.drawImage, b = window.__bb;
+    let n = 0;
+    b.dropTextPictures();
+    P.drawImage = function (src, ...rest) { if (src === img && this.canvas.id === "game") n++; return real.call(this, src, ...rest); };
+    try { b.drawNow(); } finally { P.drawImage = real; }
+    return { has: !!img, n };
+  });
+  expect(drawn).toEqual({ has: true, n: 0 });
+});
 test("the target under a touch button: the edge arrow points to it", async ({ phone: page }) => {
   await lessonAt(page, 5);
   await marks(page);

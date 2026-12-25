@@ -23,11 +23,26 @@ function canvasTex(draw, tex = TEX) {   // tex: the side of the canvas (px)
 }
 const paintSticker = cx => drawSticker(cx, G.find.id, TEX / 2, TEX / 2, TEX * 0.96);
 // the sticker's picture is lazy: when it comes in, the texture that was painted without it (the paper disc) is painted again
-export function repaint(mesh, draw, tex = TEX) { const old = mesh.material.map; mesh.material.map = canvasTex(draw, tex); mesh.material.needsUpdate = true; old.dispose(); }
+export function repaint(mesh, draw, tex = TEX) {
+  const old = mesh.material.map, map = canvasTex(draw, tex);
+  map.premultiplyAlpha = old.premultiplyAlpha;
+  mesh.material.map = map; mesh.material.needsUpdate = true; old.dispose();
+}
 function repaintWhenPictured() { if (!built.pic && (built.pic = !!art(stickerName(G.find.id)))) repaint(built.sticker, paintSticker); }   // (asking for the picture is what loads it)
 export function quad(draw, size, tex = TEX) {
-  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw, tex), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh
+  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw, tex), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh; one pass: one draw call
   return new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+}
+// a picture, whole, fitted into a square texture of `tex` px and standing on its bottom edge
+export function drawPicture(c, img, tex) {
+  const sc = tex / Math.max(img.width, img.height), w = img.width * sc, h = img.height * sc;
+  c.drawImage(img, (tex - w) / 2, tex - h, w, h);
+}
+// a standing quad: its origin is its bottom edge (it tilts, turns and squashes from the ground)
+export function standing(draw, size, tex) {
+  const q = quad(draw, size, tex);
+  q.geometry.translate(0, size / 2, 0);
+  return q;
 }
 // the sparkle: the picture fx_sparkle, else a four-pointed star
 function drawSparkle(c) {
