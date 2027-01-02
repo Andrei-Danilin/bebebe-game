@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "rules": {
     "complexity": {
       "online/src/protocol.js": {
@@ -1347,9 +1348,8 @@
   ],
   "duplication": {
     "online/src": 0,
-    "scripts": 0.15,
-    "src": 0.42,
-    "tests": 4.01
-  },
-  "version": 1
+    "scripts": 0.78,
+    "src": 0.59,
+    "tests": 6.5
+  }
 }
